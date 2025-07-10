@@ -29,6 +29,7 @@ const MainLayout = ({ children }) => {
           {children}
         </div>
       </div>
+      
     </div>
   );
 };
