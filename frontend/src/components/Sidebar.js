@@ -14,7 +14,7 @@ const sections = [
     icon: 'solar:menu-dots-linear',
     items: [
       { icon: 'tabler:home', label: 'Tableau de bord', href: '/' },
-      { icon: 'tabler:aperture', label: 'Gestion Voiture', href: '/carsDash' },
+      { icon: 'tabler:aperture', label: 'Gestion Employeur', href: '/carsDash' },
       { icon: 'tabler:chart-donut-3', label: 'Controle technique', href: 'techCont' },
       {
         icon: 'tabler:layout-grid',
