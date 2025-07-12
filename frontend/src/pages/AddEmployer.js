@@ -2,13 +2,14 @@ import React, { useState } from 'react';
 
 const AddEmployer = () => {
   const [formData, setFormData] = useState({
-    ncnss: '',
-    company: '',
+    numcnss: '',
+    societe: '',
     nom: '',
     prenom: '',
     matricule: '',
     cin: '',
-    secSocial: '',
+    num_securite_sociale: '',
+    regime:'',
   });
 
   const handleChange = (e) => {
@@ -19,45 +20,70 @@ const AddEmployer = () => {
     }));
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    console.log('Employer ajouté :', formData);
-    setFormData({
-      ncnss: '',
-      company: '',
-      nom: '',
-      prenom: '',
-      matricule: '',
-      cin: '',
-      secSocial: '',
+  const handleSubmit = async (e) => {
+  e.preventDefault();
+
+  try {
+    const response = await fetch('http://localhost:5000/api/employers/add', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(formData),
     });
-  };
+
+    if (response.ok) {
+      const data = await response.json();
+      console.log('Employé ajouté avec succès:', data);
+      alert('Employé ajouté avec succès !');
+
+      // Réinitialiser le formulaire
+      setFormData({
+        numcnss: '',
+        societe: '',
+        nom: '',
+        prenom: '',
+        matricule: '',
+        cin: '',
+        num_securite_sociale: '',
+        regime:'',
+      });
+    } else {
+      const errorData = await response.json();
+      alert('Erreur lors de l\'ajout : ' + (errorData.message || 'Erreur serveur'));
+    }
+  } catch (error) {
+    console.error('Erreur réseau:', error);
+    alert('Erreur réseau : impossible de joindre le serveur.');
+  }
+};
+
 
   return (
     <div className="container">
       <div style={{ marginTop: '170px',padding:'20px' }}> {/* 👉 Espace en haut */}
         <form onSubmit={handleSubmit} className="row g-3">
           <div className="col-md-6">
-            <label htmlFor="ncnss" className="form-label">N° CNSS</label>
+            <label htmlFor="numcnss" className="form-label">N° CNSS</label>
             <input
               type="text"
               className="form-control"
-              id="ncnss"
-              name="ncnss"
-              value={formData.ncnss}
+              id="numcnss"
+              name="numcnss"
+              value={formData.numcnss}
               onChange={handleChange}
               placeholder="Ex: 12345678"
             />
           </div>
 
           <div className="col-md-6">
-            <label htmlFor="company" className="form-label">Société</label>
+            <label htmlFor="societe" className="form-label">Société</label>
             <input
               type="text"
               className="form-control"
-              id="company"
-              name="company"
-              value={formData.company}
+              id="societe"
+              name="societe"
+              value={formData.societe}
               onChange={handleChange}
               placeholder="Ex: Nom Société"
             />
@@ -116,17 +142,32 @@ const AddEmployer = () => {
           </div>
 
           <div className="col-md-6">
-            <label htmlFor="secSocial" className="form-label">N° Sécurité Sociale</label>
+            <label htmlFor="num_securite_sociale" className="form-label">N° Sécurité Sociale</label>
             <input
               type="text"
               className="form-control"
-              id="secSocial"
-              name="secSocial"
-              value={formData.secSocial}
+              id="num_securite_sociale"
+              name="num_securite_sociale"
+              value={formData.num_securite_sociale}
               onChange={handleChange}
               placeholder="Ex: 123-45-6789"
             />
           </div>
+          
+
+          <div className="col-md-6">
+              <label htmlFor="regime" className="form-label">Régime</label>
+              <input
+              type="text"
+              className="form-control"
+              id="regime"
+              name="regime"
+              value={formData.regime}
+              onChange={handleChange}
+              placeholder="Ex:Karama"
+             />
+            </div>
+
 
           <div className="col-12">
             <button type="submit" className="btn btn-primary">

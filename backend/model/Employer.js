@@ -4,17 +4,18 @@ const db = require('../db');
 const Employer = {
   create: (data, callback) => {
     const sql = `
-      INSERT INTO employers (ncnss, company, nom, prenom, matricule, cin, sec_social)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
+      INSERT INTO employes (numcnss, societe, nom, prenom, matricule, cin, num_securite_sociale,regime)
+      VALUES (?, ?, ?, ?, ?, ?, ?,?)
     `;
     const values = [
-      data.ncnss,
-      data.company,
+      data.numcnss,
+      data.societe,
       data.nom,
       data.prenom,
       data.matricule,
       data.cin,
-      data.secSocial,
+      data.num_securite_sociale,
+      data.regime,
     ];
 
     db.query(sql, values, callback);

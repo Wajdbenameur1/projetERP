@@ -9,20 +9,20 @@ const connection = mysql.createConnection({
 
 connection.connect((err) => {
   if (err) throw err;
-  console.log('Connecté au serveur MySQL');
+  console.log('✅ Connecté au serveur MySQL');
 
-  // Création base avec nom !
+  // Création de la base de données
   connection.query('CREATE DATABASE IF NOT EXISTS MaSuperDB', (err) => {
     if (err) throw err;
-    console.log('Base créée ou déjà existante');
+    console.log('✅ Base MaSuperDB créée ou déjà existante');
 
-    // Sélection base
+    // Sélection de la base
     connection.changeUser({ database: 'MaSuperDB' }, (err) => {
       if (err) throw err;
-      console.log('Base sélectionnée');
+      console.log('✅ Base MaSuperDB sélectionnée');
 
-      // Création table avec noms sans accents
-      const createTable = `
+      // Table Employes
+      const createEmployesTable = `
         CREATE TABLE IF NOT EXISTS Employes (
           id INT AUTO_INCREMENT PRIMARY KEY,
           nom VARCHAR(100),
@@ -35,12 +35,37 @@ connection.connect((err) => {
           regime VARCHAR(100)
         )
       `;
-      connection.query(createTable, (err) => {
+      connection.query(createEmployesTable, (err) => {
         if (err) throw err;
-        console.log('Table créée ou déjà existante');
+        console.log('✅ Table Employes créée ou déjà existante');
 
-        // Fermer la connexion (tu peux ajouter insertions ici si besoin)
-        connection.end();
+        // Table SalaireBrut
+        const createSalaireBrutTable = `
+          CREATE TABLE IF NOT EXISTS SalaireBrut (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            juin DECIMAL(10,2),
+            juillet DECIMAL(10,2),
+            aout DECIMAL(10,2),
+            septembre DECIMAL(10,2),
+            octobre DECIMAL(10,2),
+            novembre DECIMAL(10,2),
+            decembre DECIMAL(10,2),
+            janvier DECIMAL(10,2),
+            fevrier DECIMAL(10,2),
+            mars DECIMAL(10,2),
+            avril DECIMAL(10,2),
+            mai DECIMAL(10,2),
+            idemploye INT,
+            FOREIGN KEY (idemploye) REFERENCES Employes(id) ON DELETE CASCADE
+          )
+        `;
+        connection.query(createSalaireBrutTable, (err) => {
+          if (err) throw err;
+          console.log('✅ Table SalaireBrut créée ou déjà existante');
+
+          // Fermer connexion
+          connection.end();
+        });
       });
     });
   });

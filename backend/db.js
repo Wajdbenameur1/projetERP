@@ -5,7 +5,7 @@ const db = mysql.createConnection({
   host: 'localhost',
   user: 'root',
   password: '', // Ton mdp MySQL
-  database: 'your_database_name',
+  database: 'masuperdb',
 });
 
 db.connect((err) => {
