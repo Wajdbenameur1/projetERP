@@ -13,9 +13,9 @@ const sections = [
     title: 'Home',
     icon: 'solar:menu-dots-linear',
     items: [
-      { icon: 'tabler:home', label: 'Tableau de bord', href: '/' },
-      { icon: 'tabler:aperture', label: 'Gestion Employeur', href: '/carsDash' },
-      { icon: 'tabler:chart-donut-3', label: 'Controle technique', href: 'techCont' },
+      { icon: 'tabler:home', label: 'Gestion Employées', href: '/' },
+      { icon: 'tabler:aperture', label: 'Affectation salaire', href: '/salaire' },
+      { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: 'techCont' },
       {
         icon: 'tabler:layout-grid',
         label: 'Front Pages',

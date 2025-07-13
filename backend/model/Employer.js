@@ -20,6 +20,12 @@ const Employer = {
 
     db.query(sql, values, callback);
   },
+  getAll: (callback) => {
+    const sql = 'SELECT * FROM employes';
+    db.query(sql, callback);
+  },
 };
+
+
 
 module.exports = Employer;

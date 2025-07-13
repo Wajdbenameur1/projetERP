@@ -3,6 +3,7 @@ import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import MainLayout from './components/MainLayout';
 import Dashboard from './pages/Dashboard';
 import AddEmployer from './pages/AddEmployer';
+import Salaire from'./pages/Salaire';
 function App() {
   return (
     <Router>
@@ -10,6 +11,8 @@ function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/add-employer" element={<AddEmployer />} />
+          <Route path="/Salaire" element={<Salaire />} />
+
 
           {/* Ajouter d'autres routes ici si nécessaire */}
         </Routes>
