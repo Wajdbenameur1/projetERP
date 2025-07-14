@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axios from 'axios';
-import { FaEdit, FaTrash } from 'react-icons/fa'; // Icônes FontAwesome
+import { FaEdit, FaTrash } from 'react-icons/fa';
 
 const Dashboard = () => {
   const navigate = useNavigate();
@@ -25,7 +25,6 @@ const Dashboard = () => {
   };
 
   const handleEdit = (id) => {
-    // Redirige vers une page de modification
     navigate(`/edit-employer/${id}`);
   };
 
@@ -33,7 +32,7 @@ const Dashboard = () => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer cet employé ?')) {
       try {
         await axios.delete(`http://localhost:5000/api/employers/${id}`);
-        // Après suppression, on recharge la liste
+        // MAJ liste après suppression
         setEmployes((prev) => prev.filter((emp) => emp.id !== id));
       } catch (error) {
         console.error('Erreur lors de la suppression :', error);
@@ -42,7 +41,7 @@ const Dashboard = () => {
   };
 
   return (
-    <div className="container" style={{ marginTop: '170px', padding: '20px' }}>
+    <div className="container" style={{ marginTop: '100px', padding: '20px' }}>
       <h2 className="mb-4">📋 Liste des Employés</h2>
 
       <div className="table-responsive">
@@ -61,8 +60,8 @@ const Dashboard = () => {
           </thead>
           <tbody>
             {employes.length > 0 ? (
-              employes.map((emp, index) => (
-                <tr key={emp.id || index}>
+              employes.map((emp) => (
+                <tr key={emp.id}>
                   <td>{emp.nom}</td>
                   <td>{emp.prenom}</td>
                   <td>{emp.matricule}</td>
@@ -88,16 +87,13 @@ const Dashboard = () => {
               ))
             ) : (
               <tr>
-                <td colSpan="8" className="text-center">
-                  Aucun employé trouvé.
-                </td>
+                <td colSpan="8" className="text-center">Aucun employé trouvé.</td>
               </tr>
             )}
           </tbody>
         </table>
       </div>
 
-      {/* Bouton flottant en bas à droite */}
       <div
         style={{
           position: 'fixed',

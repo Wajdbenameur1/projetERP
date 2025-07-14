@@ -5,5 +5,6 @@ export const routeTitles = {
   '/salaire':'Affectation salaire',
   '/techCont': 'Contrôle Technique',
   '/user-profile': 'Profil Utilisateur',
+  '/edit-employer/:id':'Modifier Employée'
   // Ajoute toutes tes routes ici !
 };

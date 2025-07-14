@@ -1,6 +1,7 @@
 // models/Employer.js
 const db = require('../db');
 
+
 const Employer = {
   create: (data, callback) => {
     const sql = `

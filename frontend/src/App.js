@@ -4,6 +4,7 @@ import MainLayout from './components/MainLayout';
 import Dashboard from './pages/Dashboard';
 import AddEmployer from './pages/AddEmployer';
 import Salaire from'./pages/Salaire';
+import ModifierEmployer from './pages/ModifierEmployer';
 function App() {
   return (
     <Router>
@@ -12,6 +13,8 @@ function App() {
           <Route path="/" element={<Dashboard />} />
           <Route path="/add-employer" element={<AddEmployer />} />
           <Route path="/Salaire" element={<Salaire />} />
+          <Route path="/edit-employer/:id" element={<ModifierEmployer />} />
+
 
 
           {/* Ajouter d'autres routes ici si nécessaire */}
