@@ -3,6 +3,7 @@ const db = require('../db');
 const xlsx = require('xlsx');
 const fs = require('fs');
 
+// IMPORT des employés (inchangé)
 exports.importExcel = (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: 'Aucun fichier envoyé.' });
@@ -46,7 +47,6 @@ exports.importExcel = (req, res) => {
             return reject(err);
           }
 
-          // Après insertion employé → on insère le salairebrut pour ce matricule
           const insertSalaireSql = `
             INSERT INTO salairebrut 
               (juin, juillet, aout, septembre, octobre, novembre, decembre, janvier, fevrier, mars, avril, mai, matricule)
@@ -92,6 +92,8 @@ exports.importExcel = (req, res) => {
     res.status(500).json({ message: 'Erreur traitement fichier Excel.' });
   }
 };
+
+// Lister
 exports.getAllEmployers = (req, res) => {
   db.query('SELECT * FROM employes', (err, results) => {
     if (err) {
@@ -101,6 +103,8 @@ exports.getAllEmployers = (req, res) => {
     res.status(200).json(results);
   });
 };
+
+// Supprimer
 exports.deleteAllEmployers = (req, res) => {
   const sql = 'DELETE FROM employes';
   db.query(sql, (err, result) => {
@@ -112,3 +116,73 @@ exports.deleteAllEmployers = (req, res) => {
   });
 };
 
+exports.importSalaireBrutParMois = async (req, res) => {
+  const mois = req.body.mois;
+  const moisAutorises = [
+    'janvier','fevrier','mars','avril','mai','juin',
+    'juillet','aout','septembre','octobre','novembre','decembre'
+  ];
+
+  if (!mois || !moisAutorises.includes(mois)) {
+    return res.status(400).json({ message: '❌ Mois invalide ou manquant.' });
+  }
+
+  if (!req.files || !req.files.file || req.files.file.length === 0) {
+    return res.status(400).json({ message: '❌ Aucun fichier reçu.' });
+  }
+
+  const file = req.files.file[0];
+
+  try {
+    const workbook = xlsx.readFile(file.path);
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    const data = xlsx.utils.sheet_to_json(worksheet, { header: 1 }); // <-- Mode tableau
+
+    console.log('=== RAW ARRAY ===', data);
+
+    // Ignore la première ligne (en-têtes parasites)
+    const rows = data.slice(1);
+
+    // Remappe proprement
+    const validRows = rows
+      .map(row => ({
+        matricule: row[0],
+        brut: row[1]
+      }))
+      .filter(r => r.matricule && r.brut);
+
+    console.log('=== REMAPPED ===', validRows);
+
+    if (validRows.length === 0) {
+      return res.status(400).json({ message: '❌ Aucune ligne valide dans le fichier.' });
+    }
+
+    const promises = validRows.map(row => {
+      return new Promise((resolve, reject) => {
+        const sql = `UPDATE salairebrut SET ${mois} = ? WHERE matricule = ?`;
+        db.query(sql, [row.brut, row.matricule], (err) => {
+          if (err) return reject(err);
+          resolve();
+        });
+      });
+    });
+
+    const results = await Promise.allSettled(promises);
+
+    const success = results.filter(r => r.status === 'fulfilled').length;
+    const failed = results.length - success;
+
+    res.json({
+      message: `✅ Mise à jour terminée : ${success} ligne(s) mises à jour, ${failed} erreur(s).`
+    });
+
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ message: '❌ Erreur lors du traitement du fichier.' });
+  } finally {
+    fs.unlink(file.path, (err) => {
+      if (err) console.error('Erreur suppression fichier:', err);
+    });
+  }
+};

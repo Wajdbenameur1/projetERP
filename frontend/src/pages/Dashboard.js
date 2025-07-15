@@ -64,46 +64,62 @@ const ImportExcel = () => {
   }, []);
 
   return (
-    <div className="container" style={{ marginTop: '150px' }}>
-      <h2>📁 Importer un fichier Excel Liste Employés</h2>
-      <div className="mb-3">
-        <input type="file" accept=".xlsx, .xls" onChange={handleFileChange} />
-      </div>
+    <div className="container py-5" style={{ maxWidth: '900px' }}>
+      <div className="card shadow p-4">
+        <h2 className="mb-4 text-primary">
+          📁 Importer une liste d'employés
+        </h2>
 
-      <button className="btn btn-success mb-2 me-2" onClick={handleUpload}>
-        Importer
-      </button>
+        <div className="mb-3">
+          <label htmlFor="excelFile" className="form-label">
+            Sélectionnez votre fichier Excel
+          </label>
+          <input
+            id="excelFile"
+            type="file"
+            accept=".xlsx, .xls"
+            className="form-control"
+            onChange={handleFileChange}
+          />
+        </div>
 
-      <button className="btn btn-danger mb-2 me-2" onClick={handleDeleteAll}>
-        Supprimer tout
-      </button>
+        <div className="d-flex gap-3 mb-4">
+          <button className="btn btn-primary" onClick={handleUpload}>
+            📤 Importer
+          </button>
 
-      {rows.length > 0 && (
-        <div className="table-responsive">
-          <table className="table table-bordered">
-            <thead className="table-primary">
-              <tr>
-                {Object.keys(rows[0])
-                  .filter((key) => key !== 'id')
-                  .map((key) => (
-                    <th key={key}>{key}</th>
-                  ))}
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((row, idx) => (
-                <tr key={idx}>
-                  {Object.entries(row)
-                    .filter(([key]) => key !== 'id')
-                    .map(([_, val], i) => (
-                      <td key={i}>{val !== null ? val.toString() : ''}</td>
+          <button className="btn btn-outline-danger" onClick={handleDeleteAll}>
+            🗑️ Supprimer tout
+          </button>
+        </div>
+
+        {rows.length > 0 && (
+          <div className="table-responsive">
+            <table className="table table-hover table-bordered align-middle">
+              <thead className="table-dark">
+                <tr>
+                  {Object.keys(rows[0])
+                    .filter((key) => key !== 'id')
+                    .map((key) => (
+                      <th key={key}>{key}</th>
                     ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {rows.map((row, idx) => (
+                  <tr key={idx}>
+                    {Object.entries(row)
+                      .filter(([key]) => key !== 'id')
+                      .map(([_, val], i) => (
+                        <td key={i}>{val !== null ? val.toString() : ''}</td>
+                      ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 };

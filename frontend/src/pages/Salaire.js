@@ -8,10 +8,12 @@ const months = [
 
 const Salaire = () => {
   const [files, setFiles] = useState({});
-  const [importedRows, setImportedRows] = useState([]);
+  const [importMessage, setImportMessage] = useState('');
+  const [loadingMonth, setLoadingMonth] = useState(null);
 
   const handleFileChange = (month, e) => {
     setFiles({ ...files, [month]: e.target.files[0] });
+    setImportMessage('');
   };
 
   const handleUpload = async (month) => {
@@ -21,155 +23,118 @@ const Salaire = () => {
       return;
     }
 
+    setLoadingMonth(month);
+    setImportMessage('');
+
     const formData = new FormData();
     formData.append('file', file);
     formData.append('mois', month);
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/api/salaires/import-excel',
+        'http://localhost:5000/api/employers/import-excel-mois',
         formData,
-        {
-          headers: { 'Content-Type': 'multipart/form-data' },
-        }
+        { headers: { 'Content-Type': 'multipart/form-data' } }
       );
 
-      alert(response.data.message || `Import ${month} terminé`);
-      setImportedRows(response.data.salaires || []);
-
+      setImportMessage(response.data.message);
     } catch (error) {
       console.error('Erreur import:', error.response?.data || error);
       alert('Erreur lors de l\'import');
+      setImportMessage('');
+    } finally {
+      setLoadingMonth(null);
     }
   };
 
   return (
-    <div style={styles.page}>
-      <div style={styles.container}>
-        <h2 style={styles.title}>📁 Importer salaires par mois</h2>
-
-        <div style={styles.grid}>
-          {months.map((month) => (
-            <div key={month} style={styles.card}>
-              <label style={styles.label}>
-                {month.charAt(0).toUpperCase() + month.slice(1)}
-              </label>
+    <div style={{ maxWidth: 1200, margin: '50px auto', padding: 20 }}>
+      <h2 style={{ textAlign: 'center', marginBottom: 40 }}>📁 Import Salaire Mensuel</h2>
+      <div style={{
+        display: 'grid',
+        gridTemplateColumns: 'repeat(3, 1fr)',
+        gap: 30
+      }}>
+        {months.map((month) => {
+          const fileName = files[month]?.name || '';
+          const isLoading = loadingMonth === month;
+          return (
+            <div
+              key={month}
+              style={{
+                border: '1px solid #e0e0e0',
+                padding: 20,
+                borderRadius: 12,
+                textAlign: 'center',
+                boxShadow: '0 4px 10px rgba(0,0,0,0.05)',
+                transition: 'transform 0.2s',
+                backgroundColor: '#fff'
+              }}
+              onMouseEnter={e => e.currentTarget.style.transform = 'translateY(-5px)'}
+              onMouseLeave={e => e.currentTarget.style.transform = 'translateY(0)'}
+            >
+              <label style={{
+                display: 'block',
+                fontWeight: 'bold',
+                textTransform: 'capitalize',
+                fontSize: 18,
+                marginBottom: 15
+              }}>{month}</label>
               <input
                 type="file"
-                accept=".xlsx, .xls"
                 onChange={(e) => handleFileChange(month, e)}
-                style={styles.inputFile}
+                accept=".xlsx,.xls"
+                style={{
+                  display: 'block',
+                  margin: '0 auto 10px auto',
+                  cursor: 'pointer'
+                }}
               />
-              <button style={styles.button} onClick={() => handleUpload(month)}>
-                Importer
+              {fileName && (
+                <div style={{
+                  fontSize: 12,
+                  color: '#555',
+                  marginBottom: 15,
+                  wordBreak: 'break-all'
+                }}>
+                  📄 {fileName}
+                </div>
+              )}
+              <button
+                onClick={() => handleUpload(month)}
+                disabled={!files[month] || isLoading}
+                style={{
+                  padding: '10px 20px',
+                  backgroundColor: files[month] && !isLoading ? '#4CAF50' : '#ccc',
+                  color: '#fff',
+                  border: 'none',
+                  borderRadius: 6,
+                  cursor: files[month] && !isLoading ? 'pointer' : 'not-allowed',
+                  width: '100%',
+                  fontSize: 14,
+                  transition: 'background-color 0.2s'
+                }}
+              >
+                {isLoading ? 'Import en cours...' : 'Importer'}
               </button>
             </div>
-          ))}
-        </div>
-
-        {importedRows.length > 0 && (
-          <div className="table-responsive" style={{ marginTop: 40 }}>
-            <h3 style={styles.subTitle}>✅ Données importées</h3>
-            <table style={styles.table}>
-              <thead>
-                <tr>
-                  {Object.keys(importedRows[0]).map((key) => (
-                    <th key={key} style={styles.th}>{key}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {importedRows.map((row, idx) => (
-                  <tr key={idx}>
-                    {Object.values(row).map((val, i) => (
-                      <td key={i} style={styles.td}>{val !== null ? val.toString() : ''}</td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+          );
+        })}
       </div>
+
+      {importMessage && (
+        <p style={{
+          marginTop: 40,
+          color: '#2E7D32',
+          fontWeight: 'bold',
+          textAlign: 'center',
+          fontSize: 16
+        }}>
+          ✅ {importMessage}
+        </p>
+      )}
     </div>
   );
-};
-
-const styles = {
-  page: {
-    padding: '50px 20px',
-    background: '#f0f4f8',
-    minHeight: '100vh',
-  },
-  container: {
-    maxWidth: 1000,
-    margin: '0 auto',
-    background: '#fff',
-    borderRadius: 12,
-    padding: 40,
-    boxShadow: '0 10px 40px rgba(0,0,0,0.1)',
-  },
-  title: {
-    textAlign: 'center',
-    marginBottom: 30,
-    fontSize: 28,
-    color: '#333',
-  },
-  subTitle: {
-    marginBottom: 15,
-    fontSize: 20,
-    color: '#444',
-  },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-    gap: 20,
-  },
-  card: {
-    background: '#f9fafb',
-    borderRadius: 8,
-    padding: 20,
-    boxShadow: '0 4px 10px rgba(0,0,0,0.05)',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 10,
-  },
-  label: {
-    fontWeight: 600,
-    marginBottom: 5,
-    color: '#333',
-  },
-  inputFile: {
-    padding: '8px 12px',
-    border: '1px solid #ddd',
-    borderRadius: 6,
-    fontSize: 14,
-  },
-  button: {
-    backgroundColor: '#4f46e5',
-    color: '#fff',
-    border: 'none',
-    borderRadius: 6,
-    padding: '10px 15px',
-    fontSize: 14,
-    fontWeight: 'bold',
-    cursor: 'pointer',
-    transition: 'background 0.3s',
-  },
-  table: {
-    width: '100%',
-    borderCollapse: 'collapse',
-  },
-  th: {
-    background: '#4f46e5',
-    color: '#fff',
-    padding: '10px',
-    textAlign: 'left',
-  },
-  td: {
-    borderBottom: '1px solid #ddd',
-    padding: '8px',
-  },
 };
 
 export default Salaire;
