@@ -1,160 +1,174 @@
 import React, { useState } from 'react';
+import axios from 'axios';
+
+const months = [
+  'janvier', 'fevrier', 'mars', 'avril', 'mai', 'juin',
+  'juillet', 'aout', 'septembre', 'octobre', 'novembre', 'decembre'
+];
 
 const Salaire = () => {
-  const [employes, setEmployes] = useState([
-    { id: 1, matricule: 'EMP001' },
-    { id: 2, matricule: 'EMP002' },
-    { id: 3, matricule: 'EMP003' },
-  ]);
+  const [files, setFiles] = useState({});
+  const [importedRows, setImportedRows] = useState([]);
 
-  const [selectedMatricule, setSelectedMatricule] = useState('');
-  const [salaires, setSalaires] = useState({
-    juin: '',
-    juillet: '',
-    aout: '',
-    septembre: '',
-    octobre: '',
-    novembre: '',
-    decembre: '',
-    janvier: '',
-    fevrier: '',
-    mars: '',
-    avril: '',
-    mai: '',
-  });
-
-  const handleSelectChange = (e) => setSelectedMatricule(e.target.value);
-
-  const handleInputChange = (e) => {
-    const { name, value } = e.target;
-    setSalaires((prev) => ({ ...prev, [name]: value }));
+  const handleFileChange = (month, e) => {
+    setFiles({ ...files, [month]: e.target.files[0] });
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    const dataToSend = { matricule: selectedMatricule, salaires };
-    console.log('Données soumises :', dataToSend);
-    // POST vers backend ici
+  const handleUpload = async (month) => {
+    const file = files[month];
+    if (!file) {
+      alert(`Choisissez un fichier pour ${month}`);
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('mois', month);
+
+    try {
+      const response = await axios.post(
+        'http://localhost:5000/api/salaires/import-excel',
+        formData,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        }
+      );
+
+      alert(response.data.message || `Import ${month} terminé`);
+      setImportedRows(response.data.salaires || []);
+
+    } catch (error) {
+      console.error('Erreur import:', error.response?.data || error);
+      alert('Erreur lors de l\'import');
+    }
   };
 
   return (
-    <div style={{ marginTop: '170px', padding: '20px' }}>
-    <div style={styles.container}>
-      <h2 style={styles.title}>Formulaire de saisie des salaires</h2>
+    <div style={styles.page}>
+      <div style={styles.container}>
+        <h2 style={styles.title}>📁 Importer salaires par mois</h2>
 
-      <form onSubmit={handleSubmit} style={styles.form}>
-        <label style={styles.label}>
-          Sélectionner matricule employé :
-          <select
-            value={selectedMatricule}
-            onChange={handleSelectChange}
-            required
-            style={styles.select}
-          >
-            <option value="">-- Choisir un matricule --</option>
-            {employes.map((emp) => (
-              <option key={emp.id} value={emp.matricule}>
-                {emp.matricule}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <div style={styles.inputsGrid}>
-          {Object.keys(salaires).map((mois) => (
-            <label key={mois} style={styles.labelInput}>
-              {mois.charAt(0).toUpperCase() + mois.slice(1)} :
+        <div style={styles.grid}>
+          {months.map((month) => (
+            <div key={month} style={styles.card}>
+              <label style={styles.label}>
+                {month.charAt(0).toUpperCase() + month.slice(1)}
+              </label>
               <input
-                type="number"
-                name={mois}
-                value={salaires[mois]}
-                onChange={handleInputChange}
-                min="0"
-                step="0.01"
-                required
-                style={styles.input}
-                placeholder="0.00"
+                type="file"
+                accept=".xlsx, .xls"
+                onChange={(e) => handleFileChange(month, e)}
+                style={styles.inputFile}
               />
-            </label>
+              <button style={styles.button} onClick={() => handleUpload(month)}>
+                Importer
+              </button>
+            </div>
           ))}
         </div>
 
-        <button type="submit" style={styles.button}>
-          Enregistrer
-        </button>
-      </form>
-    </div>
+        {importedRows.length > 0 && (
+          <div className="table-responsive" style={{ marginTop: 40 }}>
+            <h3 style={styles.subTitle}>✅ Données importées</h3>
+            <table style={styles.table}>
+              <thead>
+                <tr>
+                  {Object.keys(importedRows[0]).map((key) => (
+                    <th key={key} style={styles.th}>{key}</th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {importedRows.map((row, idx) => (
+                  <tr key={idx}>
+                    {Object.values(row).map((val, i) => (
+                      <td key={i} style={styles.td}>{val !== null ? val.toString() : ''}</td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 };
 
 const styles = {
+  page: {
+    padding: '50px 20px',
+    background: '#f0f4f8',
+    minHeight: '100vh',
+  },
   container: {
-    maxWidth: 600,
-    margin: '40px auto',
-    padding: 20,
-    backgroundColor: '#f9f9f9',
+    maxWidth: 1000,
+    margin: '0 auto',
+    background: '#fff',
     borderRadius: 12,
-    boxShadow: '0 6px 15px rgba(0,0,0,0.1)',
-    fontFamily: "'Segoe UI', Tahoma, Geneva, Verdana, sans-serif",
+    padding: 40,
+    boxShadow: '0 10px 40px rgba(0,0,0,0.1)',
   },
   title: {
     textAlign: 'center',
-    marginBottom: 25,
+    marginBottom: 30,
+    fontSize: 28,
     color: '#333',
   },
-  form: {
+  subTitle: {
+    marginBottom: 15,
+    fontSize: 20,
+    color: '#444',
+  },
+  grid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+    gap: 20,
+  },
+  card: {
+    background: '#f9fafb',
+    borderRadius: 8,
+    padding: 20,
+    boxShadow: '0 4px 10px rgba(0,0,0,0.05)',
     display: 'flex',
     flexDirection: 'column',
-    gap: 20,
+    gap: 10,
   },
   label: {
     fontWeight: 600,
-    color: '#444',
-    display: 'flex',
-    flexDirection: 'column',
-    fontSize: 16,
+    marginBottom: 5,
+    color: '#333',
   },
-  select: {
-    marginTop: 8,
+  inputFile: {
     padding: '8px 12px',
-    fontSize: 16,
+    border: '1px solid #ddd',
     borderRadius: 6,
-    border: '1px solid #ccc',
-    transition: 'border-color 0.3s',
-  },
-  inputsGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-    gap: 15,
-  },
-  labelInput: {
-    display: 'flex',
-    flexDirection: 'column',
-    fontWeight: 500,
-    color: '#555',
     fontSize: 14,
   },
-  input: {
-    marginTop: 6,
-    padding: '8px 10px',
-    fontSize: 16,
-    borderRadius: 6,
-    border: '1px solid #ccc',
-    transition: 'border-color 0.3s, box-shadow 0.3s',
-  },
   button: {
-    marginTop: 10,
-    padding: '12px',
-    fontSize: 18,
     backgroundColor: '#4f46e5',
-    color: 'white',
+    color: '#fff',
     border: 'none',
-    borderRadius: 8,
-    cursor: 'pointer',
+    borderRadius: 6,
+    padding: '10px 15px',
+    fontSize: 14,
     fontWeight: 'bold',
-    boxShadow: '0 4px 10px rgba(79, 70, 229, 0.5)',
-    transition: 'background-color 0.3s, box-shadow 0.3s',
+    cursor: 'pointer',
+    transition: 'background 0.3s',
+  },
+  table: {
+    width: '100%',
+    borderCollapse: 'collapse',
+  },
+  th: {
+    background: '#4f46e5',
+    color: '#fff',
+    padding: '10px',
+    textAlign: 'left',
+  },
+  td: {
+    borderBottom: '1px solid #ddd',
+    padding: '8px',
   },
 };
 
