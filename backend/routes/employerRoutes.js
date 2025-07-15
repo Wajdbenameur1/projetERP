@@ -2,11 +2,14 @@
 const express = require('express');
 const router = express.Router();
 const employerController = require('../controllers/employerController');
+const multer = require('multer');
 
-router.post('/add', employerController.addEmployer);
-router.get('/all', employerController.getAllEmployers);
-router.delete('/:id', employerController.deleteEmployer);
-router.get('/:id', employerController.getEmployerById);
-router.put('/:id', employerController.updateEmployer);
+const upload = multer({ dest: 'uploads/' });
+
+router.get('/', employerController.getAllEmployers);
+router.post('/import-excel', upload.single('file'), employerController.importExcel);
+router.delete('/delete-all', employerController.deleteAllEmployers);
+
+
 
 module.exports = router;

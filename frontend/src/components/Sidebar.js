@@ -15,7 +15,7 @@ const sections = [
     items: [
       { icon: 'tabler:home', label: 'Gestion Employées', href: '/' },
       { icon: 'tabler:aperture', label: 'Affectation salaire', href: '/salaire' },
-      { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: 'techCont' },
+      { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: '/ImportExel' },
       {
         icon: 'tabler:layout-grid',
         label: 'Front Pages',

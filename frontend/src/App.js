@@ -5,6 +5,7 @@ import Dashboard from './pages/Dashboard';
 import AddEmployer from './pages/AddEmployer';
 import Salaire from'./pages/Salaire';
 import ModifierEmployer from './pages/ModifierEmployer';
+import ImportExcel from './pages/ImportExcel';
 function App() {
   return (
     <Router>
@@ -14,6 +15,9 @@ function App() {
           <Route path="/add-employer" element={<AddEmployer />} />
           <Route path="/Salaire" element={<Salaire />} />
           <Route path="/edit-employer/:id" element={<ModifierEmployer />} />
+          <Route path="/ImportExel" element={<ImportExcel />} />
+
+
 
 
 

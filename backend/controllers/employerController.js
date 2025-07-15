@@ -1,107 +1,114 @@
 const Employer = require('../model/Employer');
 const db = require('../db');
-exports.addEmployer = (req, res) => {
-  const data = req.body;
+const xlsx = require('xlsx');
+const fs = require('fs');
 
-  Employer.create(data, (err, result) => {
-    if (err) {
-      console.error('Erreur lors de l’ajout Employé :', err);
+exports.importExcel = (req, res) => {
+  if (!req.file) {
+    return res.status(400).json({ message: 'Aucun fichier envoyé.' });
+  }
 
-      // 🟥 Vérifier doublon matricule
-      if (err.code === 'ER_DUP_ENTRY') {
-        return res.status(400).json({ message: 'Le matricule existe déjà.' });
-      }
+  try {
+    const workbook = xlsx.readFile(req.file.path);
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    const data = xlsx.utils.sheet_to_json(worksheet);
 
-      return res.status(500).json({ message: 'Erreur serveur (Employé)' });
+    const validRows = data.filter(row => row.matricule && row.matricule.trim() !== '');
+
+    if (validRows.length === 0) {
+      fs.unlinkSync(req.file.path);
+      return res.status(400).json({ message: 'Aucune ligne valide (matricule manquant).' });
     }
 
-    const employeId = result.insertId;
+    const promises = validRows.map(row => {
+      return new Promise((resolve, reject) => {
+        const insertEmployeSql = `
+          INSERT INTO employes 
+            (numcnss, societe, nom, prenom, matricule, cin, num_securite_sociale, regime)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        `;
 
-    SalaireBrut.create(employeId, (err2) => {
-      if (err2) {
-        console.error('Erreur lors de l’ajout SalaireBrut :', err2);
-        return res.status(500).json({ message: 'Erreur serveur (Salaire)' });
-      }
+        const employeValues = [
+          row.numcnss || null,
+          row.societe,
+          row.nom || null,
+          row.prenom || null,
+          row.matricule,
+          row.cin || null,
+          row.num_securite_sociale || null,
+          row.regime || null,
+        ];
 
-      res.status(201).json({ message: 'Employé et SalaireBrut ajoutés avec succès !' });
+        db.query(insertEmployeSql, employeValues, (err, result) => {
+          if (err) {
+            console.error('❌ Erreur insertion employé :', err.sqlMessage);
+            return reject(err);
+          }
+
+          // Après insertion employé → on insère le salairebrut pour ce matricule
+          const insertSalaireSql = `
+            INSERT INTO salairebrut 
+              (juin, juillet, aout, septembre, octobre, novembre, decembre, janvier, fevrier, mars, avril, mai, matricule)
+            VALUES (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, ?)
+          `;
+
+          db.query(insertSalaireSql, [row.matricule], (err2) => {
+            if (err2) {
+              console.error('❌ Erreur insertion salairebrut :', err2.sqlMessage);
+              return reject(err2);
+            }
+
+            resolve();
+          });
+        });
+      });
     });
-  });
+
+    Promise.allSettled(promises)
+      .then(() => {
+        fs.unlinkSync(req.file.path);
+
+        const sql = 'SELECT * FROM employes';
+        db.query(sql, (err, results) => {
+          if (err) {
+            console.error(err);
+            return res.status(500).json({ message: 'Erreur lors de la récupération des employés.' });
+          }
+
+          res.status(200).json({
+            message: 'Import terminé avec création automatique des salaires.',
+            employes: results
+          });
+        });
+      })
+      .catch(error => {
+        console.error(error);
+        res.status(500).json({ message: 'Erreur lors de l\'import.' });
+      });
+
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ message: 'Erreur traitement fichier Excel.' });
+  }
 };
 exports.getAllEmployers = (req, res) => {
-  Employer.getAll((err, results) => {
+  db.query('SELECT * FROM employes', (err, results) => {
     if (err) {
-      console.error('Erreur lors de la récupération :', err);
+      console.error(err);
       return res.status(500).json({ message: 'Erreur serveur' });
     }
-
     res.status(200).json(results);
   });
 };
-exports.deleteEmployer = (req, res) => {
-  const { id } = req.params;
-  const sql = 'DELETE FROM employes WHERE id = ?';
-  // utilise db directement → donc il faut require db !
-  const db = require('../db'); // ⚠️ AJOUTE CECI
-
-  db.query(sql, [id], (err, result) => {
+exports.deleteAllEmployers = (req, res) => {
+  const sql = 'DELETE FROM employes';
+  db.query(sql, (err, result) => {
     if (err) {
-      console.error('Erreur suppression employé :', err);
+      console.error('Erreur lors de la suppression de tous les employés :', err);
       return res.status(500).json({ message: 'Erreur serveur' });
     }
-
-    if (result.affectedRows === 0) {
-      return res.status(404).json({ message: 'Employé non trouvé' });
-    }
-
-    res.status(200).json({ message: 'Employé supprimé avec succès' });
+    res.json({ message: 'Tous les employés ont été supprimés.' });
   });
 };
-exports.getEmployerById = (req, res) => {
-  const id = req.params.id;
-  db.query('SELECT * FROM employes WHERE id = ?', [id], (err, results) => {
-    if (err) return res.status(500).json({ message: 'Erreur serveur' });
-    if (results.length === 0) return res.status(404).json({ message: 'Employé non trouvé' });
-    res.status(200).json(results[0]);
-  });
-};
-exports.updateEmployer = (req, res) => {
-  const id = req.params.id;
-  const data = req.body;
 
-  const sql = `
-    UPDATE employes SET
-      numcnss = ?,
-      societe = ?,
-      nom = ?,
-      prenom = ?,
-      matricule = ?,
-      cin = ?,
-      num_securite_sociale = ?,
-      regime = ?
-    WHERE id = ?
-  `;
-
-  const values = [
-    data.numcnss,
-    data.societe,
-    data.nom,
-    data.prenom,
-    data.matricule,
-    data.cin,
-    data.num_securite_sociale,
-    data.regime,
-    id
-  ];
-
-  db.query(sql, values, (err, result) => {
-    if (err) {
-      console.error(err);
-      if (err.code === 'ER_DUP_ENTRY') {
-        return res.status(400).json({ message: 'Matricule déjà existant.' });
-      }
-      return res.status(500).json({ message: 'Erreur serveur' });
-    }
-
-    res.status(200).json({ message: 'Employé mis à jour' });
-  });
-};

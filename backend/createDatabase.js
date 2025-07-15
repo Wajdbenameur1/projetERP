@@ -55,8 +55,8 @@ connection.connect((err) => {
             mars DECIMAL(10,2),
             avril DECIMAL(10,2),
             mai DECIMAL(10,2),
-            idemploye INT,
-            FOREIGN KEY (idemploye) REFERENCES Employes(id) ON DELETE CASCADE
+            matricule VARCHAR(100),
+            FOREIGN KEY (matricule) REFERENCES Employes(matricule) ON DELETE CASCADE
           )
         `;
         connection.query(createSalaireBrutTable, (err) => {

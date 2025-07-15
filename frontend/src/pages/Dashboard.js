@@ -1,116 +1,111 @@
-import React, { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
 import axios from 'axios';
-import { FaEdit, FaTrash } from 'react-icons/fa';
 
-const Dashboard = () => {
-  const navigate = useNavigate();
-  const [employes, setEmployes] = useState([]);
+const ImportExcel = () => {
+  const [file, setFile] = useState(null);
+  const [rows, setRows] = useState([]);
 
-  useEffect(() => {
-    const fetchEmployes = async () => {
-      try {
-        const response = await axios.get('http://localhost:5000/api/employers/all');
-        setEmployes(response.data);
-      } catch (error) {
-        console.error('Erreur lors de la récupération des employés:', error);
-      }
-    };
-
-    fetchEmployes();
-  }, []);
-
-  const handleAddEmployer = () => {
-    navigate('/add-employer');
+  const handleFileChange = (e) => {
+    setFile(e.target.files[0]);
   };
 
-  const handleEdit = (id) => {
-    navigate(`/edit-employer/${id}`);
-  };
+  const handleUpload = async () => {
+    if (!file) {
+      alert('Choisissez un fichier Excel.');
+      return;
+    }
 
-  const handleDelete = async (id) => {
-    if (window.confirm('Êtes-vous sûr de vouloir supprimer cet employé ?')) {
-      try {
-        await axios.delete(`http://localhost:5000/api/employers/${id}`);
-        // MAJ liste après suppression
-        setEmployes((prev) => prev.filter((emp) => emp.id !== id));
-      } catch (error) {
-        console.error('Erreur lors de la suppression :', error);
-      }
+    const formData = new FormData();
+    formData.append('file', file);
+
+    try {
+      const response = await axios.post(
+        'http://localhost:5000/api/employers/import-excel',
+        formData,
+        {
+          headers: { 'Content-Type': 'multipart/form-data' },
+        }
+      );
+
+      alert(response.data.message || 'Import terminé.');
+      fetchEmployers();
+    } catch (error) {
+      console.error('Erreur lors de l\'import :', error.response?.data || error);
+      alert('Erreur lors de l\'import');
     }
   };
 
+  const handleDeleteAll = async () => {
+    if (!window.confirm('Êtes-vous sûr de vouloir supprimer TOUS les employés ?')) {
+      return;
+    }
+
+    try {
+      const response = await axios.delete('http://localhost:5000/api/employers/delete-all');
+      alert(response.data.message || 'Tous les employés ont été supprimés.');
+      fetchEmployers();
+    } catch (error) {
+      console.error('Erreur lors de la suppression :', error.response?.data || error);
+      alert('Erreur lors de la suppression');
+    }
+  };
+
+  const fetchEmployers = async () => {
+    try {
+      const response = await axios.get('http://localhost:5000/api/employers');
+      setRows(response.data);
+    } catch (error) {
+      console.error('Erreur lors de la récupération des employés :', error);
+    }
+  };
+
+  useEffect(() => {
+    fetchEmployers();
+  }, []);
+
   return (
-    <div className="container" style={{ marginTop: '100px', padding: '20px' }}>
-      <h2 className="mb-4">📋 Liste des Employés</h2>
+    <div className="container" style={{ marginTop: '150px' }}>
+      <h2>📁 Importer un fichier Excel Liste Employés</h2>
+      <div className="mb-3">
+        <input type="file" accept=".xlsx, .xls" onChange={handleFileChange} />
+      </div>
 
-      <div className="table-responsive">
-        <table className="table table-hover table-bordered">
-          <thead className="table-primary">
-            <tr>
-              <th>Nom</th>
-              <th>Prénom</th>
-              <th>Matricule</th>
-              <th>CIN</th>
-              <th>NCNSS</th>
-              <th>Société</th>
-              <th>Régime</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {employes.length > 0 ? (
-              employes.map((emp) => (
-                <tr key={emp.id}>
-                  <td>{emp.nom}</td>
-                  <td>{emp.prenom}</td>
-                  <td>{emp.matricule}</td>
-                  <td>{emp.cin}</td>
-                  <td>{emp.numcnss}</td>
-                  <td>{emp.societe}</td>
-                  <td>{emp.regime}</td>
-                  <td>
-                    <button
-                      className="btn btn-sm btn-outline-primary me-2"
-                      onClick={() => handleEdit(emp.id)}
-                    >
-                      <FaEdit />
-                    </button>
-                    <button
-                      className="btn btn-sm btn-outline-danger"
-                      onClick={() => handleDelete(emp.id)}
-                    >
-                      <FaTrash />
-                    </button>
-                  </td>
-                </tr>
-              ))
-            ) : (
+      <button className="btn btn-success mb-2 me-2" onClick={handleUpload}>
+        Importer
+      </button>
+
+      <button className="btn btn-danger mb-2 me-2" onClick={handleDeleteAll}>
+        Supprimer tout
+      </button>
+
+      {rows.length > 0 && (
+        <div className="table-responsive">
+          <table className="table table-bordered">
+            <thead className="table-primary">
               <tr>
-                <td colSpan="8" className="text-center">Aucun employé trouvé.</td>
+                {Object.keys(rows[0])
+                  .filter((key) => key !== 'id')
+                  .map((key) => (
+                    <th key={key}>{key}</th>
+                  ))}
               </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      <div
-        style={{
-          position: 'fixed',
-          right: '20px',
-          bottom: '20px',
-        }}
-      >
-        <button
-          type="button"
-          className="btn btn-primary shadow"
-          onClick={handleAddEmployer}
-        >
-          ➕ Ajouter un Employé
-        </button>
-      </div>
+            </thead>
+            <tbody>
+              {rows.map((row, idx) => (
+                <tr key={idx}>
+                  {Object.entries(row)
+                    .filter(([key]) => key !== 'id')
+                    .map(([_, val], i) => (
+                      <td key={i}>{val !== null ? val.toString() : ''}</td>
+                    ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 };
 
-export default Dashboard;
+export default ImportExcel;
