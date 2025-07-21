@@ -185,4 +185,22 @@ exports.importSalaireBrutParMois = async (req, res) => {
       if (err) console.error('Erreur suppression fichier:', err);
     });
   }
+
+  
 };
+exports.getSalaireBrut = (req, res) => {
+  const sql = `
+    SELECT e.num_securite_sociale, s.*
+    FROM salairebrut s
+    JOIN employes e ON s.matricule = e.matricule
+  `;
+
+  db.query(sql, (err, results) => {
+    if (err) {
+      console.error('Erreur lors de la récupération des salaires bruts:', err);
+      return res.status(500).json({ message: 'Erreur serveur lors de la récupération des salaires bruts.' });
+    }
+    res.status(200).json(results);
+  });
+};
+

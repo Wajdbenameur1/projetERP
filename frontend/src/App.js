@@ -6,6 +6,7 @@ import AddEmployer from './pages/AddEmployer';
 import Salaire from'./pages/Salaire';
 import ModifierEmployer from './pages/ModifierEmployer';
 import ImportExcel from './pages/ImportExcel';
+import DeclarationCNSS from './components/DeclarationCNSS';
 function App() {
   return (
     <Router>
@@ -16,7 +17,7 @@ function App() {
           <Route path="/Salaire" element={<Salaire />} />
           <Route path="/edit-employer/:id" element={<ModifierEmployer />} />
           <Route path="/ImportExel" element={<ImportExcel />} />
-
+<Route path="/declaration-cnss" element={<DeclarationCNSS />} />
 
 
 

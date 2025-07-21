@@ -15,6 +15,8 @@ router.delete('/delete-all', employerController.deleteAllEmployers);
    upload.fields([{ name: 'file', maxCount: 1 }]),
   employerController.importSalaireBrutParMois
 );
+router.get('/salairebrut', employerController.getSalaireBrut);
+
 
 
 

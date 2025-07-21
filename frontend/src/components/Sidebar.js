@@ -15,11 +15,11 @@ const sections = [
     items: [
       { icon: 'tabler:home', label: 'Gestion Employées', href: '/' },
       { icon: 'tabler:aperture', label: 'Affectation salaire', href: '/salaire' },
-      { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: '/ImportExel' },
+      { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: '/declaration-cnss' }, // Updated href
       {
         icon: 'tabler:layout-grid',
         label: 'Front Pages',
-        subItems: ['Homepage', 'About Us', 'Blog', 'Blog Details', 'Contact Us', 'Portfolio', 'Pricing'],
+        subItems: ['Homepage', 'About Us paper', 'Blog', 'Blog Details', 'Contact Us', 'Portfolio', 'Pricing'],
       },
     ],
   },
@@ -48,8 +48,6 @@ const sections = [
       { icon: 'tabler:file-text', label: 'Invoice', href: '/invoice' },
     ],
   },
-  // Add other sections with valid `href` and `icon` values as needed
-  // Example for 'Auth' section:
   {
     title: 'Auth',
     icon: 'solar:menu-dots-linear',
@@ -66,7 +64,6 @@ const sections = [
       { icon: 'tabler:settings', label: 'Maintenance', href: '/maintenance' },
     ],
   },
-  // ... add other sections similarly
 ];
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {
