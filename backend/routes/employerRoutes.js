@@ -6,16 +6,11 @@ const multer = require('multer');
 
 const upload = multer({ dest: 'uploads/' });
 
-router.get('/', employerController.getAllEmployers);
+router.get('/', employerController.getAll);
 router.post('/import-excel', upload.single('file'), employerController.importExcel);
-router.delete('/delete-all', employerController.deleteAllEmployers);
+router.delete('/delete-all', employerController.deleteAll);
 
-  router.post(
-  '/import-excel-mois',
-   upload.fields([{ name: 'file', maxCount: 1 }]),
-  employerController.importSalaireBrutParMois
-);
-router.get('/salairebrut', employerController.getSalaireBrut);
+  
 
 
 

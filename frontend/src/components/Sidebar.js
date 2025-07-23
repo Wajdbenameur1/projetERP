@@ -14,7 +14,6 @@ const sections = [
     icon: 'solar:menu-dots-linear',
     items: [
       { icon: 'tabler:home', label: 'Gestion Employées', href: '/' },
-      { icon: 'tabler:aperture', label: 'Affectation salaire', href: '/salaire' },
       { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: '/declaration-cnss' }, // Updated href
       {
         icon: 'tabler:layout-grid',
