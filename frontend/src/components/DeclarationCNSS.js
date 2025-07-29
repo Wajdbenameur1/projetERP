@@ -1,4 +1,3 @@
-// DeclarationCNSS.jsx - Professional CNSS Declaration System
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { Button, Table, Form, Container, Row, Col, Spinner } from 'react-bootstrap';
@@ -6,10 +5,9 @@ import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
-import './DeclarationCNSS.css'; // Custom CSS file for styling
+import './DeclarationCNSS.css';
 
 const DeclarationCNSS = () => {
-  // Constants
   const rowsPerPage = 12;
 
   const trimestres = {
@@ -24,123 +22,253 @@ const DeclarationCNSS = () => {
     'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
   ];
 
-  // State Management
   const [employees, setEmployees] = useState([]);
   const [filteredEmployees, setFilteredEmployees] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
-
-  const [societes, setSocietes] = useState([]);
-  const [regimes, setRegimes] = useState([]);
+  const [societes, setSocietes] = useState(['Tous']);
+  const [regimes, setRegimes] = useState(['Tous']);
   const [selectedSociete, setSelectedSociete] = useState('Tous');
   const [selectedRegime, setSelectedRegime] = useState('Tous');
-  const [selectedTrimestre, setSelectedTrimestre] = useState(null); // Track selected semester
-  const [selectedMois, setSelectedMois] = useState(['brut1', 'brut2', 'brut3']); // Default to brut1, brut2, brut3
+  const [selectedTrimestre, setSelectedTrimestre] = useState('1');
+  const [selectedMois, setSelectedMois] = useState(['janvier', 'février', 'mars']);
+  const [selectionMode, setSelectionMode] = useState('trimestre');
+  const [selectAll, setSelectAll] = useState(false);
+  const [errorMessage, setErrorMessage] = useState('');
 
-  // Data Fetching
+  const totalPages = Math.max(1, Math.ceil(filteredEmployees.length / rowsPerPage));
+  const paginatedEmployees = useMemo(
+    () => filteredEmployees.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage),
+    [filteredEmployees, currentPage]
+  );
+
   useEffect(() => {
     const fetchData = async () => {
       try {
         setLoading(true);
+        // Uncomment the mock data for testing if API is unavailable
+        /*
+        const mockData = [
+          {
+            numcnss: '123456',
+            nom: 'John Doe',
+            matricule: 'M001',
+            societe: '01',
+            regime: 'KARAMA',
+            brute1: '1000.50',
+            brute2: '1100.75',
+            brute3: '1200.25',
+          },
+          {
+            numcnss: '789012',
+            nom: 'Jane Smith',
+            matricule: 'M002',
+            societe: '02',
+            regime: 'KARAMA',
+            brute1: '800.00',
+            brute2: '900.00',
+            brute3: '1000.00',
+          },
+        ];
+        const data = mockData;
+        */
         const { data } = await axios.get('http://localhost:5000/api/employers');
+        console.log('API Response:', data); // Debug: Log raw API response
 
-        // Build unique filter lists & rows
+        if (!Array.isArray(data) || data.length === 0) {
+          setErrorMessage('Aucune donnée reçue de l’API. Vérifiez la connexion au serveur ou les données disponibles.');
+          setEmployees([]);
+          setSocietes(['Tous']);
+          setRegimes(['Tous']);
+          return;
+        }
+
         const rows = data.map((e, idx) => {
           const salaries = [
-            parseFloat(e.brute1) || 0,
-            parseFloat(e.brute2) || 0,
-            parseFloat(e.brute3) || 0,
+            isNaN(parseFloat(e.brute1)) ? 0 : parseFloat(e.brute1),
+            isNaN(parseFloat(e.brute2)) ? 0 : parseFloat(e.brute2),
+            isNaN(parseFloat(e.brute3)) ? 0 : parseFloat(e.brute3),
           ];
-          const total = salaries.reduce((a, b) => a + b, 0);
+          console.log(`Employee ${idx + 1} Salaries:`, salaries); // Debug: Log salaries
+
+          const monthSalaries = selectionMode === 'trimestre' && trimestres[selectedTrimestre]
+            ? trimestres[selectedTrimestre].reduce((acc, mois, i) => {
+                acc[`brut_${mois}`] = salaries[i].toFixed(2);
+                return acc;
+              }, {})
+            : selectedMois.length > 0
+            ? selectedMois.reduce((acc, mois, i) => {
+                // Map salaries to selected months in order (brute1 -> first month, brute2 -> second month, etc.)
+                acc[`brut_${mois}`] = i < salaries.length ? salaries[i].toFixed(2) : '0.00';
+                return acc;
+              }, {})
+            : {
+                brut_1: salaries[0].toFixed(2),
+                brut_2: salaries[1].toFixed(2),
+                brut_3: salaries[2].toFixed(2),
+              };
+          const total = salaries.reduce((sum, salary) => sum + salary, 0);
 
           return {
             ligne: idx + 1,
-            numcnss: e.numcnss,
-            nomprenom: e.nom,
-            me: e.matricule,
+            numcnss: e.numcnss || 'N/A',
+            nomprenom: e.nom || 'N/A',
+            me: e.matricule || 'N/A',
             societe: String(e.societe || '00').padStart(2, '0'),
             regime: e.regime || 'KARAMA',
-            ...selectedMois.reduce((acc, mois, i) => {
-              acc[`brut_${mois}`] = salaries[i].toFixed(2);
-              return acc;
-            }, {}),
+            brute1: salaries[0].toFixed(2),
+            brute2: salaries[1].toFixed(2),
+            brute3: salaries[2].toFixed(2),
+            ...monthSalaries,
             brut_trimestre: total.toFixed(2),
           };
         });
 
+        console.log('Processed Employees:', rows); // Debug: Log processed employees
         setEmployees(rows);
         setSocietes(['Tous', ...new Set(rows.map(r => r.societe))]);
         setRegimes(['Tous', ...new Set(rows.map(r => r.regime))]);
+        setErrorMessage('');
       } catch (err) {
-        console.error(err);
-        alert('Erreur lors de la récupération des données.');
+        console.error('Erreur de récupération des données:', err.message, err.response); // Enhanced error logging
+        setErrorMessage(`Erreur lors de la récupération des données: ${err.message}. Vérifiez que le serveur est en cours d’exécution.`);
+        setEmployees([]);
+        setSocietes(['Tous']);
+        setRegimes(['Tous']);
       } finally {
         setLoading(false);
       }
     };
     fetchData();
-  }, [selectedMois]);
+  }, []);
 
-  // Filtering
   useEffect(() => {
+    console.log('Raw Employees:', employees); // Debug: Log raw employees before filtering
     let filtered = employees;
-    if (selectedSociete !== 'Tous')
+    if (selectedSociete !== 'Tous') {
       filtered = filtered.filter(e => e.societe === selectedSociete);
+    }
     if (selectedRegime !== 'Tous') {
       filtered = filtered.filter(e => e.regime === selectedRegime);
       if (selectedRegime === 'KARAMA') {
         filtered = filtered.filter(e => parseFloat(e.brut_trimestre) > 600.0);
       }
     }
+    console.log('Filtered Employees:', filtered); // Debug: Log filtered employees
     setFilteredEmployees(filtered);
     setCurrentPage(1);
+    if (filtered.length === 0 && employees.length > 0) {
+      setErrorMessage('Aucune donnée correspondante aux filtres sélectionnés.');
+    } else if (filtered.length === 0 && employees.length === 0) {
+      setErrorMessage('Aucune donnée disponible. Vérifiez la connexion au serveur.');
+    } else {
+      setErrorMessage('');
+    }
   }, [employees, selectedSociete, selectedRegime]);
 
-  // Update selectedMois based on selectedTrimestre
   useEffect(() => {
-    if (selectedTrimestre && trimestres[selectedTrimestre]) {
+    if (selectionMode === 'trimestre' && selectedTrimestre && trimestres[selectedTrimestre]) {
       setSelectedMois(trimestres[selectedTrimestre]);
-    } else {
-      setSelectedMois(['brut1', 'brut2', 'brut3']);
+      setSelectAll(false);
     }
-  }, [selectedTrimestre]);
 
-  // Pagination
-  const totalPages = Math.ceil(filteredEmployees.length / rowsPerPage);
-  const paginatedEmployees = useMemo(
-    () => filteredEmployees.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage),
-    [filteredEmployees, currentPage]
-  );
+    const updatedEmployees = employees.map(e => {
+      const salaries = [
+        parseFloat(e.brute1) || 0,
+        parseFloat(e.brute2) || 0,
+        parseFloat(e.brute3) || 0,
+      ];
+      const monthSalaries = selectionMode === 'trimestre' && trimestres[selectedTrimestre]
+        ? trimestres[selectedTrimestre].reduce((acc, mois, i) => {
+            acc[`brut_${mois}`] = salaries[i].toFixed(2);
+            return acc;
+          }, {})
+        : selectedMois.length > 0
+        ? selectedMois.reduce((acc, mois, i) => {
+            // Map salaries to selected months in order (brute1 -> first month, brute2 -> second month, etc.)
+            acc[`brut_${mois}`] = i < salaries.length ? salaries[i].toFixed(2) : '0.00';
+            return acc;
+          }, {})
+        : {
+            brut_1: salaries[0].toFixed(2),
+            brut_2: salaries[1].toFixed(2),
+            brut_3: salaries[2].toFixed(2),
+          };
+      const total = salaries.reduce((sum, salary) => sum + salary, 0);
+      return {
+        ...e,
+        ...monthSalaries,
+        brut_trimestre: total.toFixed(2),
+      };
+    });
+    console.log('Updated Employees:', updatedEmployees); // Debug: Log updated employees
+    setEmployees(updatedEmployees);
+    setFilteredEmployees(prev => prev.map(e => ({
+      ...e,
+      ...updatedEmployees.find(emp => emp.ligne === e.ligne),
+    })));
+  }, [selectedTrimestre, selectionMode, selectedMois]);
 
-  const handleMonthToggle = (m) =>
-    setSelectedMois(prev =>
-      prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m]
-    );
+  const handleSelectAll = () => {
+    if (selectionMode === 'mois') {
+      setSelectAll(!selectAll);
+      setSelectedMois(!selectAll ? ['janvier', 'février', 'mars'] : []);
+    }
+  };
 
-  // Export Helpers
+  const handleClearAll = () => {
+    if (selectionMode === 'mois') {
+      setSelectedMois([]);
+      setSelectAll(false);
+    }
+  };
+
+  const handleMonthToggle = (m) => {
+    if (selectionMode === 'mois' && allMonths.includes(m)) {
+      setSelectedMois(prev => {
+        let newMois = prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m];
+        if (newMois.length > 3) {
+          newMois = newMois.slice(0, 3);
+        }
+        setSelectAll(newMois.length === 3 && newMois.every(month => ['janvier', 'février', 'mars'].includes(month)));
+        return newMois;
+      });
+    }
+  };
+
+  const handleTrimestreChange = (t) => {
+    if (selectionMode === 'trimestre' && trimestres[t]) {
+      setSelectedTrimestre(t);
+    }
+  };
+
   const generatePDF = () => {
     const doc = new jsPDF();
-    const totalPdfPages = Math.ceil(filteredEmployees.length / rowsPerPage);
-
-    for (let p = 1; p <= totalPdfPages; p++) {
+    const displayMonths = selectedMois.length > 0 ? selectedMois : ['1', '2', '3'];
+    for (let p = 1; p <= totalPages; p++) {
       if (p > 1) doc.addPage();
 
       const start = (p - 1) * rowsPerPage;
       const pageRows = filteredEmployees.slice(start, start + rowsPerPage);
-      const pageTotals = selectedMois.map(m =>
-        pageRows.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`]), 0).toFixed(2)
+      const pageTotals = displayMonths.map(m =>
+        pageRows.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)
       );
       const pageTotalTrim = pageRows
-        .reduce((sum, e) => sum + parseFloat(e.brut_trimestre), 0)
+        .reduce((sum, e) => sum + parseFloat(e.brut_trimestre || 0), 0)
         .toFixed(2);
 
       doc.setFontSize(14);
       doc.text('CAISSE NATIONALE DE SÉCURITÉ SOCIALE', 105, 20, { align: 'center' });
       doc.setFontSize(12);
       doc.text('RÉGIME KARAMA', 105, 28, { align: 'center' });
-      doc.text('DÉCLARATION TRIMESTRIELLE DES SALARIÉS ET DES SALAIRES', 105, 36, { align: 'center' });
       doc.setFontSize(10);
-      doc.text(`Année: 2025 – Trimestre N°: ${selectedTrimestre || 'Non spécifié'} – Page ${p}/${totalPdfPages}`, 105, 44, { align: 'center' });
+      doc.text('DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES', 105, 36, { align: 'center' });
+      doc.text(
+        `Année: 2025 – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`} – Page ${p}/${totalPages}`,
+        105,
+        44,
+        { align: 'center' }
+      );
 
       autoTable(doc, {
         startY: 54,
@@ -150,7 +278,7 @@ const DeclarationCNSS = () => {
             'N° CNSS',
             'Nom et prénoms',
             'M.E',
-            ...selectedMois.map(m => `Brut ${m}`),
+            ...displayMonths.map(m => `Brut ${m.charAt(0).toUpperCase() + m.slice(1)}`),
             'Brut Trimestre',
           ],
         ],
@@ -159,33 +287,33 @@ const DeclarationCNSS = () => {
           e.numcnss,
           e.nomprenom,
           e.me,
-          ...selectedMois.map(m => e[`brut_${m}`]),
-          e.brut_trimestre,
+          ...displayMonths.map(m => e[`brut_${m}`] || '0.00'),
+          e.brut_trimestre || '0.00',
         ]),
         foot: [['Total page', '', '', '', ...pageTotals, pageTotalTrim]],
         theme: 'grid',
-        styles: { fontSize: 8 },
+        styles: { fontSize: 8, cellPadding: 2 },
         headStyles: { fillColor: [30, 58, 138], textColor: 255 },
         footStyles: { fillColor: [209, 213, 219] },
       });
 
-      if (p === totalPdfPages) {
-        const globalTotals = selectedMois.map(m =>
-          filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`]), 0).toFixed(2)
+      if (p === totalPages) {
+        const globalTotals = displayMonths.map(m =>
+          filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)
         );
         const globalTotalTrim = filteredEmployees
-          .reduce((sum, e) => sum + parseFloat(e.brut_trimestre), 0)
+          .reduce((sum, e) => sum + parseFloat(e.brut_trimestre || 0), 0)
           .toFixed(2);
         autoTable(doc, {
           startY: doc.lastAutoTable.finalY + 5,
           body: [['Total général', '', '', '', ...globalTotals, globalTotalTrim]],
           theme: 'grid',
-          styles: { fillColor: [209, 213, 219] },
+          styles: { fontSize: 8, fillColor: [209, 213, 219] },
         });
       }
     }
 
-    const filename = `Declaration_CNSS_T${selectedTrimestre || 'Default'}${
+    const filename = `Declaration_CNSS_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}${
       selectedSociete !== 'Tous' ? `_${selectedSociete}` : ''
     }${selectedRegime !== 'Tous' ? `_${selectedRegime}` : ''}.pdf`;
     doc.save(filename);
@@ -194,11 +322,12 @@ const DeclarationCNSS = () => {
   const generateExcel = async () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Déclaration CNSS');
+    const displayMonths = selectedMois.length > 0 ? selectedMois : ['1', '2', '3'];
 
     ws.addRow(['CAISSE NATIONALE DE SÉCURITÉ SOCIALE']).font = { bold: true };
     ws.addRow(['RÉGIME KARAMA']).font = { bold: true };
-    ws.addRow(['DÉCLARATION TRIMESTRIELLE DES SALARIÉS ET DES SALAIRES']);
-    ws.addRow([`Année: 2025 – Trimestre N°: ${selectedTrimestre || 'Non spécifié'}`]);
+    ws.addRow(['DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES']);
+    ws.addRow([`Année: 2025 – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`}`]);
     ws.addRow(['N° CNSS Employeur: 50065a – Matricule Fiscal: 139341/DAM/000']);
     ws.addRow(['ACTIVITÉ ÉLECTROMÉNAGER ORIENT – LOT N°54 ZI HAMMAM ZRIBA 4 1152 ZAGHOUAN']);
     if (selectedSociete !== 'Tous') ws.addRow([`Société: ${selectedSociete}`]);
@@ -210,7 +339,7 @@ const DeclarationCNSS = () => {
       'N° CNSS',
       'Nom et prénoms',
       'M.E',
-      ...selectedMois.map(m => `Brut ${m}`),
+      ...displayMonths.map(m => `Brut ${m.charAt(0).toUpperCase() + m.slice(1)}`),
       'Brut Trimestre',
     ];
     ws.addRow(header).font = { bold: true };
@@ -221,16 +350,16 @@ const DeclarationCNSS = () => {
         e.numcnss,
         e.nomprenom,
         e.me,
-        ...selectedMois.map(m => e[`brut_${m}`]),
-        e.brut_trimestre,
+        ...displayMonths.map(m => e[`brut_${m}`] || '0.00'),
+        e.brut_trimestre || '0.00',
       ]);
     });
 
-    const totals = selectedMois.map(m =>
-      filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`]), 0).toFixed(2)
+    const totals = displayMonths.map(m =>
+      filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)
     );
     const totalTrim = filteredEmployees
-      .reduce((sum, e) => sum + parseFloat(e.brut_trimestre), 0)
+      .reduce((sum, e) => sum + parseFloat(e.brut_trimestre || 0), 0)
       .toFixed(2);
     ws.addRow(['Total général', '', '', '', ...totals, totalTrim]).font = { bold: true };
 
@@ -239,12 +368,12 @@ const DeclarationCNSS = () => {
       { key: 'numcnss', width: 15 },
       { key: 'nomprenom', width: 30 },
       { key: 'me', width: 15 },
-      ...selectedMois.map(() => ({ width: 12 })),
+      ...displayMonths.map(() => ({ width: 12 })),
       { key: 'brut_trimestre', width: 15 },
     ];
 
     const buffer = await wb.xlsx.writeBuffer();
-    const filename = `Declaration_CNSS_T${selectedTrimestre || 'Default'}${
+    const filename = `Declaration_CNSS_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}${
       selectedSociete !== 'Tous' ? `_${selectedSociete}` : ''
     }${selectedRegime !== 'Tous' ? `_${selectedRegime}` : ''}.xlsx`;
     saveAs(new Blob([buffer]), filename);
@@ -252,19 +381,20 @@ const DeclarationCNSS = () => {
 
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');
+    const displayMonths = selectedMois.length > 0 ? selectedMois : ['1', '2', '3'];
     const html = `
       <html>
       <head>
         <title>Déclaration CNSS</title>
         <style>
           @media print {
-            body { font-family: Arial; margin: 0; padding: 20px; }
-            .hdr { text-align:center; margin-bottom: 15px; font-size: 12px; }
-            table { width:100%; border-collapse: collapse; font-size: 10px; }
-            th, td { border: 1px solid #000; padding: 4px; }
-            th { background:#1E3A8A; color:#fff; }
-            .tot { background:#E5E7EB; font-weight:bold; }
-            .gTot { background:#D1D5DB; font-weight:bold; }
+            body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 20px; }
+            .hdr { text-align: center; margin-bottom: 15px; font-size: 12px; }
+            table { width: 100%; border-collapse: collapse; font-size: 10px; }
+            th, td { border: 1px solid #E5E7EB; padding: 12px; text-align: center; }
+            th { background: linear-gradient(to bottom, #acadb1, #29334e); color: #fff; }
+            .tot { background: #F1F5F9; font-weight: 600; }
+            .gTot { background: #E0E7FF; font-weight: 700; }
           }
         </style>
       </head>
@@ -272,19 +402,19 @@ const DeclarationCNSS = () => {
         ${Array.from({ length: totalPages }, (_, p) => {
           const start = p * rowsPerPage;
           const pageRows = filteredEmployees.slice(start, start + rowsPerPage);
-          const pageTotals = selectedMois.map(m =>
-            pageRows.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`]), 0).toFixed(2)
+          const pageTotals = displayMonths.map(m =>
+            pageRows.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)
           );
           const pageTotalTrim = pageRows
-            .reduce((sum, e) => sum + parseFloat(e.brut_trimestre), 0)
+            .reduce((sum, e) => sum + parseFloat(e.brut_trimestre || 0), 0)
             .toFixed(2);
 
           return `
             <div class="hdr">
               <h4>CAISSE NATIONALE DE SÉCURITÉ SOCIALE</h4>
               <h5>RÉGIME KARAMA</h5>
-              <h6>DÉCLARATION TRIMESTRIELLE DES SALARIÉS ET DES SALAIRES</h6>
-              <p>Année: 2025 – Trimestre N°: ${selectedTrimestre || 'Non spécifié'} – Page ${p + 1}/${totalPages}</p>
+              <h6>DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES</h6>
+              <p>Année: 2025 – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`} – Page ${p + 1}/${totalPages}</p>
               ${selectedSociete !== 'Tous' ? `<p>Société: ${selectedSociete}</p>` : ''}
               ${selectedRegime !== 'Tous' ? `<p>Régime: ${selectedRegime}</p>` : ''}
             </div>
@@ -292,7 +422,7 @@ const DeclarationCNSS = () => {
               <thead>
                 <tr>
                   <th>N° Ligne</th><th>N° CNSS</th><th>Nom et prénoms</th><th>M.E</th>
-                  ${selectedMois.map(m => `<th>Brut ${m}</th>`).join('')}
+                  ${displayMonths.map(m => `<th>Brut ${m.charAt(0).toUpperCase() + m.slice(1)}</th>`).join('')}
                   <th>Brut Trimestre</th>
                 </tr>
               </thead>
@@ -300,8 +430,8 @@ const DeclarationCNSS = () => {
                 ${pageRows.map(e => `
                   <tr>
                     <td>${e.ligne}</td><td>${e.numcnss}</td><td>${e.nomprenom}</td><td>${e.me}</td>
-                    ${selectedMois.map(m => `<td>${e[`brut_${m}`]}</td>`).join('')}
-                    <td>${e.brut_trimestre}</td>
+                    ${displayMonths.map(m => `<td>${e[`brut_${m}`] || '0.00'}</td>`).join('')}
+                    <td>${e.brut_trimestre || '0.00'}</td>
                   </tr>`).join('')}
                 <tr class="tot">
                   <td colspan="3">Total page</td><td></td>
@@ -311,135 +441,208 @@ const DeclarationCNSS = () => {
                 ${p === totalPages - 1 ? `
                   <tr class="gTot">
                     <td colspan="3">Total général</td><td></td>
-                    ${selectedMois.map(m =>
-                      `<td>${filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`]), 0).toFixed(2)}</td>`
+                    ${displayMonths.map(m =>
+                      `<td>${filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)}</td>`
                     ).join('')}
-                    <td>${filteredEmployees.reduce((sum, e) => sum + parseFloat(e.brut_trimestre), 0).toFixed(2)}</td>
+                    <td>${filteredEmployees.reduce((sum, e) => sum + parseFloat(e.brut_trimestre || 0), 0).toFixed(2)}</td>
                   </tr>` : ''}
               </tbody>
             </table>
-            ${p < totalPages - 1 ? '<div style="page-break-after:always"></div>' : ''}
+            ${p < totalPages - 1 ? '<div style="page-break-after: always"></div>' : ''}
           `;
         }).join('')}
-      </body></html>
+      </body>
+      </html>
     `;
     printWindow.document.write(html);
     printWindow.document.close();
     setTimeout(() => printWindow.print(), 500);
   };
 
-  /* ---------- render ---------- */
-  if (loading) return (
-    <Container className="d-flex justify-content-center align-items-center" style={{ height: '100vh' }}>
-      <Spinner animation="border" variant="primary" />
-    </Container>
-  );
+  if (loading) {
+    return (
+      <Container className="loading-container">
+        <Spinner animation="border" variant="primary" className="spinner-border" />
+      </Container>
+    );
+  }
 
   return (
     <Container className="py-4">
-      <div className="card shadow-lg p-4 declaration-card">
-        {/* Header */}
-        <div className="header-section text-center py-3 mb-4">
-          <h4 className="text-white fw-bold mb-2">CAISSE NATIONALE DE SÉCURITÉ SOCIALE</h4>
-          <h5 className="text-white fw-bold mb-2">RÉGIME KARAMA</h5>
-          <h6 className="mb-2">DÉCLARATION TRIMESTRIELLE DES SALARIÉS ET DES SALAIRES</h6>
-          <p className="mb-0">Année: 2025 – Trimestre N°: {selectedTrimestre || 'Non spécifié'}</p>
-          <p className="mb-0">N° CNSS Employeur: 50065a – Matricule Fiscal: 139341/DAM/000</p>
-          <p className="mb-0">ACTIVITÉ ÉLECTROMÉNAGER ORIENT – ADRESSE LOT N° 54 ZI HAMMAM ZRIBA 4 1152 ZAGHOUAN</p>
+      <div className="declaration-card">
+        <div className="header-section">
+          <h4>CAISSE NATIONALE DE SÉCURITÉ SOCIALE</h4>
+          <h5>RÉGIME KARAMA</h5>
+          <h6>DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES</h6>
+          <p>Année: 2025 – {selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${selectedMois.length > 0 ? selectedMois.join(', ') : '1, 2, 3'}`}</p>
+          <p>N° CNSS Employeur: 50065a – Matricule Fiscal: 139341/DAM/000</p>
+          <p>ACTIVITÉ ÉLECTROMÉNAGER ORIENT – LOT N°54 ZI HAMMAM ZRIBA 4 1152 ZAGHOUAN</p>
         </div>
 
-        {/* Filters and Semester Selection */}
-        <Row className="mb-4 filter-section">
+        <Row className="filter-section">
           <Col md={3}>
             <Form.Label className="form-label">Société</Form.Label>
             <Form.Select size="sm" value={selectedSociete} onChange={e => setSelectedSociete(e.target.value)} className="custom-select">
-              {societes.map(s => <option key={s} value={s}>{s}</option>)}
+              {societes.map(s => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
             </Form.Select>
           </Col>
           <Col md={3}>
             <Form.Label className="form-label">Régime</Form.Label>
             <Form.Select size="sm" value={selectedRegime} onChange={e => setSelectedRegime(e.target.value)} className="custom-select">
-              {regimes.map(r => <option key={r} value={r}>{r}</option>)}
+              {regimes.map(r => (
+                <option key={r} value={r}>
+                  {r}
+                </option>
+              ))}
             </Form.Select>
           </Col>
           <Col md={6}>
-            <Form.Label className="form-label">Sélectionner un trimestre</Form.Label>
-            <div className="d-flex gap-3">
-              {Object.keys(trimestres).map((t) => (
-                <Form.Check
-                  key={t}
-                  type="checkbox"
-                  id={`semester-${t}`}
-                  label={`Trimestre ${t}`}
-                  checked={selectedTrimestre === t}
-                  onChange={(e) => setSelectedTrimestre(e.target.checked ? t : null)}
-                />
-              ))}
+            <Form.Label className="form-label">Mode de sélection</Form.Label>
+            <div className="d-flex gap-3 mb-3">
+              <Form.Check
+                type="radio"
+                id="mode-trimestre"
+                label="Trimestre"
+                checked={selectionMode === 'trimestre'}
+                onChange={() => setSelectionMode('trimestre')}
+                className="form-check"
+              />
+              <Form.Check
+                type="radio"
+                id="mode-mois"
+                label="Mois individuels"
+                checked={selectionMode === 'mois'}
+                onChange={() => setSelectionMode('mois')}
+                className="form-check"
+              />
             </div>
+            {selectionMode === 'trimestre' ? (
+              <div className="d-flex gap-3">
+                {Object.keys(trimestres).map(t => (
+                  <Form.Check
+                    key={t}
+                    type="radio"
+                    id={`trimestre-${t}`}
+                    name="trimestre"
+                    label={`Trimestre ${t}`}
+                    checked={selectedTrimestre === t}
+                    onChange={() => handleTrimestreChange(t)}
+                    className="form-check"
+                  />
+                ))}
+              </div>
+            ) : (
+              <div className="d-flex flex-column gap-3">
+                <div className="d-flex gap-3">
+                  <Form.Check
+                    type="checkbox"
+                    id="select-all"
+                    label="Sélectionner les trois premiers mois"
+                    checked={selectAll}
+                    onChange={handleSelectAll}
+                    className="form-check"
+                  />
+                  <Button
+                    variant="outline-secondary"
+                    size="sm"
+                    onClick={handleClearAll}
+                    className="export-btn"
+                  >
+                    Effacer tout
+                  </Button>
+                </div>
+                <div className="d-flex flex-wrap gap-3">
+                  {allMonths.map(m => (
+                    <Form.Check
+                      key={m}
+                      type="checkbox"
+                      id={`month-${m}`}
+                      label={m.charAt(0).toUpperCase() + m.slice(1)}
+                      checked={selectedMois.includes(m)}
+                      onChange={() => handleMonthToggle(m)}
+                      disabled={selectedMois.length >= 3 && !selectedMois.includes(m)}
+                      className="form-check"
+                    />
+                  ))}
+                </div>
+              </div>
+            )}
           </Col>
         </Row>
 
-        {/* Table */}
+        {errorMessage && (
+          <div className="alert alert-warning text-center" role="alert">
+            {errorMessage}
+          </div>
+        )}
+
         <div className="table-responsive mb-4">
           <Table bordered hover className="custom-table">
             <thead>
               <tr>
-                <th style={{ display: 'table-cell' }}>N° Ligne</th>
-                <th style={{ display: 'table-cell' }}>N° CNSS</th>
-                <th style={{ display: 'table-cell' }}>Nom et prénoms</th>
-                <th style={{ display: 'table-cell' }}>M.E</th>
-                {selectedMois.map(m => (
-                  <th key={m} style={{ display: 'table-cell' }}>Brut {m}</th>
+                <th style={{ width: '80px' }}>N° Ligne</th>
+                <th style={{ width: '120px' }}>N° CNSS</th>
+                <th style={{ width: '200px' }}>Nom et prénoms</th>
+                <th style={{ width: '100px' }}>M.E</th>
+                {(selectedMois.length > 0 ? selectedMois : ['1', '2', '3']).map(m => (
+                  <th key={m} style={{ width: '120px' }}>
+                    Brut {m.charAt(0).toUpperCase() + m.slice(1)}
+                  </th>
                 ))}
-                <th style={{ display: 'table-cell' }}>Brut Trimestre</th>
+                <th style={{ width: '120px' }}>Brut Trimestre</th>
               </tr>
             </thead>
             <tbody>
+              {console.log('Paginated Employees:', paginatedEmployees)} {/* Debug: Log paginated employees */}
               {paginatedEmployees.length > 0 ? (
                 paginatedEmployees.map(e => (
                   <tr key={e.ligne}>
-                    <td style={{ display: 'table-cell' }}>{e.ligne}</td>
-                    <td style={{ display: 'table-cell' }}>{e.numcnss}</td>
-                    <td style={{ display: 'table-cell' }}>{e.nomprenom}</td>
-                    <td style={{ display: 'table-cell' }}>{e.me}</td>
-                    {selectedMois.map(m => (
-                      <td key={m} style={{ display: 'table-cell' }}>{e[`brut_${m}`]}</td>
+                    <td>{e.ligne}</td>
+                    <td>{e.numcnss}</td>
+                    <td>{e.nomprenom}</td>
+                    <td>{e.me}</td>
+                    {(selectedMois.length > 0 ? selectedMois : ['1', '2', '3']).map(m => (
+                      <td key={m}>{e[`brut_${m}`] || '0.00'}</td>
                     ))}
-                    <td style={{ display: 'table-cell' }}>{e.brut_trimestre}</td>
+                    <td>{e.brut_trimestre || '0.00'}</td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={4 + selectedMois.length} style={{ display: 'table-cell', textAlign: 'center' }}>
-                    Aucune donnée disponible
+                  <td colSpan={4 + (selectedMois.length > 0 ? selectedMois.length : 3)} style={{ textAlign: 'center', padding: '20px' }}>
+                    {errorMessage || 'Aucune donnée disponible. Vérifiez les filtres ou la connexion au serveur.'}
                   </td>
                 </tr>
               )}
               {paginatedEmployees.length > 0 && (
                 <tr className="table-total">
-                  <td colSpan={3} style={{ display: 'table-cell' }}>Total page</td>
-                  <td style={{ display: 'table-cell' }}></td>
-                  {selectedMois.map(m => (
-                    <td key={m} style={{ display: 'table-cell' }}>
-                      {paginatedEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`]), 0).toFixed(2)}
+                  <td colSpan={3}>Total page</td>
+                  <td></td>
+                  {(selectedMois.length > 0 ? selectedMois : ['1', '2', '3']).map(m => (
+                    <td key={m}>
+                      {paginatedEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)}
                     </td>
                   ))}
-                  <td style={{ display: 'table-cell' }}>
-                    {paginatedEmployees.reduce((sum, e) => sum + parseFloat(e.brut_trimestre), 0).toFixed(2)}
+                  <td>
+                    {paginatedEmployees.reduce((sum, e) => sum + parseFloat(e.brut_trimestre || 0), 0).toFixed(2)}
                   </td>
                 </tr>
               )}
               {totalPages > 1 && filteredEmployees.length > 0 && (
                 <tr className="table-grand-total">
-                  <td colSpan={3} style={{ display: 'table-cell' }}>Total général</td>
-                  <td style={{ display: 'table-cell' }}></td>
-                  {selectedMois.map(m => (
-                    <td key={m} style={{ display: 'table-cell' }}>
-                      {filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`]), 0).toFixed(2)}
+                  <td colSpan={3}>Total général</td>
+                  <td></td>
+                  {(selectedMois.length > 0 ? selectedMois : ['1', '2', '3']).map(m => (
+                    <td key={m}>
+                      {filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)}
                     </td>
                   ))}
-                  <td style={{ display: 'table-cell' }}>
-                    {filteredEmployees.reduce((sum, e) => sum + parseFloat(e.brut_trimestre), 0).toFixed(2)}
+                  <td>
+                    {filteredEmployees.reduce((sum, e) => sum + parseFloat(e.brut_trimestre || 0), 0).toFixed(2)}
                   </td>
                 </tr>
               )}
@@ -447,28 +650,32 @@ const DeclarationCNSS = () => {
           </Table>
         </div>
 
-        {/* Pagination */}
-        <div className="d-flex justify-content-center align-items-center mb-4 pagination-section">
+        <div className="pagination-section d-flex justify-content-center align-items-center">
           <Button
             variant="outline-primary"
             size="sm"
             disabled={currentPage === 1}
-            onClick={() => setCurrentPage(p => p - 1)}
-            className="pagination-btn prev-btn me-3"
+            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+            className="pagination-btn prev-btn"
           >
             <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" className="bi bi-chevron-left">
-              <path fillRule="evenodd" d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z"/>
+              <path
+                fillRule="evenodd"
+                d="M11.354 1.646a.5.5 0 0 1 0 .708L5.707 8l5.647 5.646a.5.5 0 0 1-.708.708l-6-6a.5.5 0 0 1 0-.708l6-6a.5.5 0 0 1 .708 0z"
+              />
             </svg>
             Précédent
           </Button>
-          <span className="page-info mx-3">Page {currentPage} sur {totalPages}</span>
+          <span className="page-info">
+            Page {currentPage} sur {totalPages}
+          </span>
           {[...Array(totalPages)].map((_, i) => (
             <Button
               key={i}
               variant={currentPage === i + 1 ? 'primary' : 'outline-primary'}
               size="sm"
               onClick={() => setCurrentPage(i + 1)}
-              className="pagination-btn page-btn me-2"
+              className={`pagination-btn page-btn ${currentPage === i + 1 ? 'active' : ''}`}
             >
               {i + 1}
             </Button>
@@ -477,17 +684,19 @@ const DeclarationCNSS = () => {
             variant="outline-primary"
             size="sm"
             disabled={currentPage === totalPages}
-            onClick={() => setCurrentPage(p => p + 1)}
-            className="pagination-btn next-btn ms-3"
+            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+            className="pagination-btn next-btn"
           >
             Suivant
             <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" className="bi bi-chevron-right">
-              <path fillRule="evenodd" d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"/>
+              <path
+                fillRule="evenodd"
+                d="M4.646 1.646a.5.5 0 0 1 .708 0l6 6a.5.5 0 0 1 0 .708l-6 6a.5.5 0 0 1-.708-.708L10.293 8 4.646 2.354a.5.5 0 0 1 0-.708z"
+              />
             </svg>
           </Button>
         </div>
 
-        {/* Export buttons */}
         <div className="d-flex justify-content-end gap-2">
           <Button variant="secondary" onClick={handlePrint} className="export-btn">
             Imprimer
