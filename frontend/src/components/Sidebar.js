@@ -15,54 +15,13 @@ const sections = [
     items: [
       { icon: 'tabler:home', label: 'Gestion Employées', href: '/' },
       { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: '/declaration-cnss' }, // Updated href
-      {
-        icon: 'tabler:layout-grid',
-        label: 'Front Pages',
-        subItems: ['Homepage', 'About Us paper', 'Blog', 'Blog Details', 'Contact Us', 'Portfolio', 'Pricing'],
-      },
+      { icon: 'tabler:chart-donut-3', label: 'Information Societé', href: '/info-societe' }, // Updated href
+
     ],
   },
-  {
-    title: 'Apps',
-    icon: 'solar:menu-dots-linear',
-    items: [
-      {
-        icon: 'tabler:basket',
-        label: 'Ecommerce',
-        subItems: ['Shop', 'Details', 'List', 'Checkout', 'Add Product', 'Edit Product'],
-      },
-      {
-        icon: 'tabler:chart-donut-3',
-        label: 'Blog',
-        subItems: ['Blog Posts', 'Blog Details'],
-      },
-      { icon: 'tabler:user-circle', label: 'User Profile', href: '/user-profile' },
-      { icon: 'tabler:mail', label: 'Email', href: '/email' },
-      { icon: 'tabler:calendar', label: 'Calendar', href: '/calendar' },
-      { icon: 'tabler:layout-kanban', label: 'Kanban', href: '/kanban' },
-      { icon: 'tabler:message-dots', label: 'Chat', href: '/chat' },
-      { icon: 'tabler:notes', label: 'Notes', href: '/notes' },
-      { icon: 'tabler:phone', label: 'Contact Table', href: '/contact-table' },
-      { icon: 'tabler:list-details', label: 'Contact List', href: '/contact-list' },
-      { icon: 'tabler:file-text', label: 'Invoice', href: '/invoice' },
-    ],
-  },
-  {
-    title: 'Auth',
-    icon: 'solar:menu-dots-linear',
-    items: [
-      { icon: 'tabler:login', label: 'Login', href: '/authentication-login' },
-      { icon: 'tabler:login', label: 'Side Login', href: '/authentication-side-login' },
-      { icon: 'tabler:user-plus', label: 'Register', href: '/authentication-register' },
-      { icon: 'tabler:user-plus', label: 'Side Register', href: '/authentication-side-register' },
-      { icon: 'tabler:rotate', label: 'Side Forgot Pwd', href: '/authentication-side-forgot-password' },
-      { icon: 'tabler:rotate', label: 'Boxed Forgot Pwd', href: '/authentication-boxed-forgot-password' },
-      { icon: 'tabler:zoom-code', label: 'Side Two Steps', href: '/authentication-side-two-steps' },
-      { icon: 'tabler:zoom-code', label: 'Boxed Two Steps', href: '/authentication-boxed-two-steps' },
-      { icon: 'tabler:alert-circle', label: 'Error', href: '/error' },
-      { icon: 'tabler:settings', label: 'Maintenance', href: '/maintenance' },
-    ],
-  },
+  
+  
+  
 ];
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {

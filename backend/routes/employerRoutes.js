@@ -9,6 +9,8 @@ const upload = multer({ dest: 'uploads/' });
 router.get('/', employerController.getAll);
 router.post('/import-excel', upload.single('file'), employerController.importExcel);
 router.delete('/delete-all', employerController.deleteAll);
+router.post('/add-soc', employerController.addSociete);
+router.get('/get-soc', employerController.getAllSocietes);
 
   
 

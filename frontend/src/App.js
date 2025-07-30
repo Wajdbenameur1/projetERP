@@ -1,9 +1,11 @@
 import React from 'react';
 import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
 import MainLayout from './components/MainLayout';
-import Dashboard from './pages/Dashboard';
+import Dashboard from './pages/ImportExcel';
 import ImportExcel from './pages/ImportExcel';
 import DeclarationCNSS from './components/DeclarationCNSS';
+import Info from './pages/Info';
+import Ajouter from './pages/AjouterSocieté'
 function App() {
   return (
     <Router>
@@ -11,10 +13,9 @@ function App() {
         <Routes>
           <Route path="/" element={<Dashboard />} />
           <Route path="/ImportExel" element={<ImportExcel />} />
-<Route path="/declaration-cnss" element={<DeclarationCNSS />} />
-
-
-
+          <Route path="/declaration-cnss" element={<DeclarationCNSS />} />
+          <Route path="/info-societe" element={<Info />} />
+          <Route path="/ajouter-soc" element={<Ajouter />} />
 
           {/* Ajouter d'autres routes ici si nécessaire */}
         </Routes>

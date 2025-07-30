@@ -22,14 +22,20 @@ const DeclarationCNSS = () => {
     'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
   ];
 
+  const annees = Array.from({ length: 6 }, (_, i) => (2020 + i).toString());
+
   const [employees, setEmployees] = useState([]);
   const [filteredEmployees, setFilteredEmployees] = useState([]);
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [societes, setSocietes] = useState(['Tous']);
-  const [regimes, setRegimes] = useState(['Tous']);
-  const [selectedSociete, setSelectedSociete] = useState('Tous');
-  const [selectedRegime, setSelectedRegime] = useState('Tous');
+  const [societes, setSocietes] = useState([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
+  const [selectedSocieteData, setSelectedSocieteData] = useState({
+    nom: 'Tous',
+    adresse: '',
+    matriculeFiscal: '',
+    numCnss: ''
+  });
+  const [selectedAnnee, setSelectedAnnee] = useState('2025');
   const [selectedTrimestre, setSelectedTrimestre] = useState('1');
   const [selectedMois, setSelectedMois] = useState(['janvier', 'février', 'mars']);
   const [selectionMode, setSelectionMode] = useState('trimestre');
@@ -46,50 +52,32 @@ const DeclarationCNSS = () => {
     const fetchData = async () => {
       try {
         setLoading(true);
-        // Uncomment the mock data for testing if API is unavailable
-        /*
-        const mockData = [
-          {
-            numcnss: '123456',
-            nom: 'John Doe',
-            matricule: 'M001',
-            societe: '01',
-            regime: 'KARAMA',
-            brute1: '1000.50',
-            brute2: '1100.75',
-            brute3: '1200.25',
-          },
-          {
-            numcnss: '789012',
-            nom: 'Jane Smith',
-            matricule: 'M002',
-            societe: '02',
-            regime: 'KARAMA',
-            brute1: '800.00',
-            brute2: '900.00',
-            brute3: '1000.00',
-          },
-        ];
-        const data = mockData;
-        */
-        const { data } = await axios.get('http://localhost:5000/api/employers');
-        console.log('API Response:', data); // Debug: Log raw API response
+        const { data: employeesData } = await axios.get('http://localhost:5000/api/employers');
+        console.log('Employees API Response:', employeesData);
 
-        if (!Array.isArray(data) || data.length === 0) {
-          setErrorMessage('Aucune donnée reçue de l’API. Vérifiez la connexion au serveur ou les données disponibles.');
+        const { data: societesData } = await axios.get('http://localhost:5000/api/employers/get-soc');
+        console.log('Societes API Response:', societesData);
+
+        if (!Array.isArray(employeesData) || employeesData.length === 0) {
+          setErrorMessage('Aucune donnée d’employés reçue de l’API. Vérifiez la connexion au serveur ou les données disponibles.');
           setEmployees([]);
-          setSocietes(['Tous']);
-          setRegimes(['Tous']);
+          setSocietes(societesData || [{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
           return;
         }
 
-        const rows = data.map((e, idx) => {
+        if (!Array.isArray(societesData) || societesData.length === 0) {
+          setErrorMessage('Aucune société reçue de l’API. Vérifiez la connexion au serveur ou les données disponibles.');
+          setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
+        } else {
+          setSocietes(societesData);
+        }
+
+        const rows = employeesData.map((e, idx) => {
           const salaries = [
             isNaN(parseFloat(e.brute1)) ? 0 : parseFloat(e.brute1),
             isNaN(parseFloat(e.brute2)) ? 0 : parseFloat(e.brute2),
             isNaN(parseFloat(e.brute3)) ? 0 : parseFloat(e.brute3),
           ];
-          console.log(`Employee ${idx + 1} Salaries:`, salaries); // Debug: Log salaries
 
           const monthSalaries = selectionMode === 'trimestre' && trimestres[selectedTrimestre]
             ? trimestres[selectedTrimestre].reduce((acc, mois, i) => {
@@ -98,7 +86,6 @@ const DeclarationCNSS = () => {
               }, {})
             : selectedMois.length > 0
             ? selectedMois.reduce((acc, mois, i) => {
-                // Map salaries to selected months in order (brute1 -> first month, brute2 -> second month, etc.)
                 acc[`brut_${mois}`] = i < salaries.length ? salaries[i].toFixed(2) : '0.00';
                 return acc;
               }, {})
@@ -114,8 +101,8 @@ const DeclarationCNSS = () => {
             numcnss: e.numcnss || 'N/A',
             nomprenom: e.nom || 'N/A',
             me: e.matricule || 'N/A',
-            societe: String(e.societe || '00').padStart(2, '0'),
-            regime: e.regime || 'KARAMA',
+            cin: e.cin || 'N/A', // Add cin field from API
+            societe: e.societe || 'N/A',
             brute1: salaries[0].toFixed(2),
             brute2: salaries[1].toFixed(2),
             brute3: salaries[2].toFixed(2),
@@ -124,17 +111,14 @@ const DeclarationCNSS = () => {
           };
         });
 
-        console.log('Processed Employees:', rows); // Debug: Log processed employees
+        console.log('Processed Employees:', rows);
         setEmployees(rows);
-        setSocietes(['Tous', ...new Set(rows.map(r => r.societe))]);
-        setRegimes(['Tous', ...new Set(rows.map(r => r.regime))]);
         setErrorMessage('');
       } catch (err) {
-        console.error('Erreur de récupération des données:', err.message, err.response); // Enhanced error logging
+        console.error('Erreur de récupération des données:', err.message, err.response);
         setErrorMessage(`Erreur lors de la récupération des données: ${err.message}. Vérifiez que le serveur est en cours d’exécution.`);
         setEmployees([]);
-        setSocietes(['Tous']);
-        setRegimes(['Tous']);
+        setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
       } finally {
         setLoading(false);
       }
@@ -143,28 +127,22 @@ const DeclarationCNSS = () => {
   }, []);
 
   useEffect(() => {
-    console.log('Raw Employees:', employees); // Debug: Log raw employees before filtering
-    let filtered = employees;
-    if (selectedSociete !== 'Tous') {
-      filtered = filtered.filter(e => e.societe === selectedSociete);
-    }
-    if (selectedRegime !== 'Tous') {
-      filtered = filtered.filter(e => e.regime === selectedRegime);
-      if (selectedRegime === 'KARAMA') {
-        filtered = filtered.filter(e => parseFloat(e.brut_trimestre) > 600.0);
-      }
-    }
-    console.log('Filtered Employees:', filtered); // Debug: Log filtered employees
+    const filtered = employees
+      .filter(e => parseFloat(e.brut_trimestre) > 600.0);
+    console.log('Filtered Employees:', filtered);
     setFilteredEmployees(filtered);
-    setCurrentPage(1);
-    if (filtered.length === 0 && employees.length > 0) {
-      setErrorMessage('Aucune donnée correspondante aux filtres sélectionnés.');
-    } else if (filtered.length === 0 && employees.length === 0) {
-      setErrorMessage('Aucune donnée disponible. Vérifiez la connexion au serveur.');
-    } else {
-      setErrorMessage('');
+    const newTotalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
+    if (currentPage > newTotalPages) {
+      setCurrentPage(newTotalPages || 1);
     }
-  }, [employees, selectedSociete, selectedRegime]);
+    setErrorMessage(
+      filtered.length === 0
+        ? employees.length > 0
+          ? 'Aucune donnée correspondante aux filtres sélectionnés.'
+          : 'Aucune donnée disponible. Vérifiez la connexion au serveur.'
+        : ''
+    );
+  }, [employees, currentPage]);
 
   useEffect(() => {
     if (selectionMode === 'trimestre' && selectedTrimestre && trimestres[selectedTrimestre]) {
@@ -185,7 +163,6 @@ const DeclarationCNSS = () => {
           }, {})
         : selectedMois.length > 0
         ? selectedMois.reduce((acc, mois, i) => {
-            // Map salaries to selected months in order (brute1 -> first month, brute2 -> second month, etc.)
             acc[`brut_${mois}`] = i < salaries.length ? salaries[i].toFixed(2) : '0.00';
             return acc;
           }, {})
@@ -201,7 +178,7 @@ const DeclarationCNSS = () => {
         brut_trimestre: total.toFixed(2),
       };
     });
-    console.log('Updated Employees:', updatedEmployees); // Debug: Log updated employees
+    console.log('Updated Employees:', updatedEmployees);
     setEmployees(updatedEmployees);
     setFilteredEmployees(prev => prev.map(e => ({
       ...e,
@@ -242,6 +219,23 @@ const DeclarationCNSS = () => {
     }
   };
 
+  const handleSocieteChange = (nom) => {
+    const societe = societes.find(s => s.nom === nom) || {
+      nom: 'Tous',
+      adresse: '',
+      matriculeFiscal: '',
+      numCnss: ''
+    };
+    setSelectedSocieteData(societe);
+  };
+
+  const handlePageChange = (newPage) => {
+    const newTotalPages = Math.max(1, Math.ceil(filteredEmployees.length / rowsPerPage));
+    if (newPage >= 1 && newPage <= newTotalPages) {
+      setCurrentPage(newPage);
+    }
+  };
+
   const generatePDF = () => {
     const doc = new jsPDF();
     const displayMonths = selectedMois.length > 0 ? selectedMois : ['1', '2', '3'];
@@ -263,15 +257,24 @@ const DeclarationCNSS = () => {
       doc.text('RÉGIME KARAMA', 105, 28, { align: 'center' });
       doc.setFontSize(10);
       doc.text('DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES', 105, 36, { align: 'center' });
+      let yPos = 44;
       doc.text(
-        `Année: 2025 – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`} – Page ${p}/${totalPages}`,
+        `Année: ${selectedAnnee} – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`} – Page ${p}/${totalPages}`,
         105,
-        44,
+        yPos,
         { align: 'center' }
       );
+      yPos += 8;
+      if (selectedSocieteData.nom !== 'Tous') {
+        doc.text(`Société: ${selectedSocieteData.nom}`, 105, yPos, { align: 'center' });
+        yPos += 8;
+        doc.text(`N° CNSS Employeur: ${selectedSocieteData.numCnss || 'N/A'} – Matricule Fiscal: ${selectedSocieteData.matriculeFiscal || 'N/A'}`, 105, yPos, { align: 'center' });
+        yPos += 8;
+        doc.text(selectedSocieteData.adresse || 'N/A', 105, yPos, { align: 'center' });
+      }
 
       autoTable(doc, {
-        startY: 54,
+        startY: yPos + 10,
         head: [
           [
             'N° Ligne',
@@ -313,9 +316,9 @@ const DeclarationCNSS = () => {
       }
     }
 
-    const filename = `Declaration_CNSS_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}${
-      selectedSociete !== 'Tous' ? `_${selectedSociete}` : ''
-    }${selectedRegime !== 'Tous' ? `_${selectedRegime}` : ''}.pdf`;
+    const filename = `Declaration_CNSS_${selectedAnnee}_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}${
+      selectedSocieteData.nom !== 'Tous' ? `_${selectedSocieteData.nom}` : ''
+    }.pdf`;
     doc.save(filename);
   };
 
@@ -327,11 +330,12 @@ const DeclarationCNSS = () => {
     ws.addRow(['CAISSE NATIONALE DE SÉCURITÉ SOCIALE']).font = { bold: true };
     ws.addRow(['RÉGIME KARAMA']).font = { bold: true };
     ws.addRow(['DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES']);
-    ws.addRow([`Année: 2025 – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`}`]);
-    ws.addRow(['N° CNSS Employeur: 50065a – Matricule Fiscal: 139341/DAM/000']);
-    ws.addRow(['ACTIVITÉ ÉLECTROMÉNAGER ORIENT – LOT N°54 ZI HAMMAM ZRIBA 4 1152 ZAGHOUAN']);
-    if (selectedSociete !== 'Tous') ws.addRow([`Société: ${selectedSociete}`]);
-    if (selectedRegime !== 'Tous') ws.addRow([`Régime: ${selectedRegime}`]);
+    ws.addRow([`Année: ${selectedAnnee} – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`}`]);
+    if (selectedSocieteData.nom !== 'Tous') {
+      ws.addRow([`Société: ${selectedSocieteData.nom}`]);
+      ws.addRow([`N° CNSS Employeur: ${selectedSocieteData.numCnss || 'N/A'} – Matricule Fiscal: ${selectedSocieteData.matriculeFiscal || 'N/A'}`]);
+      ws.addRow([selectedSocieteData.adresse || 'N/A']);
+    }
     ws.addRow([]);
 
     const header = [
@@ -373,10 +377,44 @@ const DeclarationCNSS = () => {
     ];
 
     const buffer = await wb.xlsx.writeBuffer();
-    const filename = `Declaration_CNSS_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}${
-      selectedSociete !== 'Tous' ? `_${selectedSociete}` : ''
-    }${selectedRegime !== 'Tous' ? `_${selectedRegime}` : ''}.xlsx`;
+    const filename = `Declaration_CNSS_${selectedAnnee}_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}${
+      selectedSocieteData.nom !== 'Tous' ? `_${selectedSocieteData.nom}` : ''
+    }.xlsx`;
     saveAs(new Blob([buffer]), filename);
+  };
+
+  const generateTextFile = () => {
+    const trimestre = selectionMode === 'trimestre' ? selectedTrimestre : '1';
+    const companyCnss = selectedSocieteData.numCnss || '0016391683';
+    let textContent = '';
+
+    for (let p = 1; p <= totalPages; p++) {
+      const start = (p - 1) * rowsPerPage;
+      const pageRows = filteredEmployees.slice(start, start + rowsPerPage);
+
+      pageRows.forEach((e, index) => {
+        const lineNum = (index + 1).toString().padStart(2, '0');
+        const pageNum = p.toString().padStart(3, '0');
+        // Reformat name to "LAST FIRST"
+        const nameParts = e.nomprenom.trim().split(' ');
+        const firstName = nameParts[0];
+        const lastName = nameParts.slice(1).join(' ');
+        const nameFormatted = lastName ? `${lastName} ${firstName}` : firstName;
+        const namePadded = nameFormatted.padEnd(60, ' ');
+        const brutTrimestre = (parseFloat(e.brut_trimestre || 0) * 1000).toFixed(0).padStart(10, '0');
+        const matricule = e.me.replace(/P4/g, '00').padStart(10, '0');
+        const cin = e.cin || 'N/A'; // Use cin field directly
+
+        const line = `${companyCnss}0000${trimestre}${selectedAnnee}${pageNum}${lineNum}${e.numcnss}${namePadded}${cin}${brutTrimestre}${matricule}\n`;
+        textContent += line;
+      });
+    }
+
+    const filename = `Declaration_CNSS_${selectedAnnee}_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}${
+      selectedSocieteData.nom !== 'Tous' ? `_${selectedSocieteData.nom}` : ''
+    }.txt`;
+    const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
+    saveAs(blob, filename);
   };
 
   const handlePrint = () => {
@@ -414,9 +452,12 @@ const DeclarationCNSS = () => {
               <h4>CAISSE NATIONALE DE SÉCURITÉ SOCIALE</h4>
               <h5>RÉGIME KARAMA</h5>
               <h6>DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES</h6>
-              <p>Année: 2025 – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`} – Page ${p + 1}/${totalPages}</p>
-              ${selectedSociete !== 'Tous' ? `<p>Société: ${selectedSociete}</p>` : ''}
-              ${selectedRegime !== 'Tous' ? `<p>Régime: ${selectedRegime}</p>` : ''}
+              <p>Année: ${selectedAnnee} – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`} – Page ${p + 1}/${totalPages}</p>
+              ${selectedSocieteData.nom !== 'Tous' ? `
+                <p>Société: ${selectedSocieteData.nom}</p>
+                <p>N° CNSS Employeur: ${selectedSocieteData.numCnss || 'N/A'} – Matricule Fiscal: ${selectedSocieteData.matriculeFiscal || 'N/A'}</p>
+                <p>${selectedSocieteData.adresse || 'N/A'}</p>
+              ` : ''}
             </div>
             <table>
               <thead>
@@ -474,28 +515,33 @@ const DeclarationCNSS = () => {
           <h4>CAISSE NATIONALE DE SÉCURITÉ SOCIALE</h4>
           <h5>RÉGIME KARAMA</h5>
           <h6>DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES</h6>
-          <p>Année: 2025 – {selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${selectedMois.length > 0 ? selectedMois.join(', ') : '1, 2, 3'}`}</p>
-          <p>N° CNSS Employeur: 50065a – Matricule Fiscal: 139341/DAM/000</p>
-          <p>ACTIVITÉ ÉLECTROMÉNAGER ORIENT – LOT N°54 ZI HAMMAM ZRIBA 4 1152 ZAGHOUAN</p>
+          <p>Année: {selectedAnnee} – {selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${selectedMois.length > 0 ? selectedMois.join(', ') : '1, 2, 3'}`}</p>
+          {selectedSocieteData.nom !== 'Tous' && (
+            <>
+              <p>Société: {selectedSocieteData.nom}</p>
+              <p>N° CNSS Employeur: {selectedSocieteData.numCnss || 'N/A'} – Matricule Fiscal: ${selectedSocieteData.matriculeFiscal || 'N/A'}</p>
+              <p>{selectedSocieteData.adresse || 'N/A'}</p>
+            </>
+          )}
         </div>
 
         <Row className="filter-section">
           <Col md={3}>
             <Form.Label className="form-label">Société</Form.Label>
-            <Form.Select size="sm" value={selectedSociete} onChange={e => setSelectedSociete(e.target.value)} className="custom-select">
+            <Form.Select size="sm" value={selectedSocieteData.nom} onChange={e => handleSocieteChange(e.target.value)} className="custom-select">
               {societes.map(s => (
-                <option key={s} value={s}>
-                  {s}
+                <option key={s.nom} value={s.nom}>
+                  {s.nom}
                 </option>
               ))}
             </Form.Select>
           </Col>
           <Col md={3}>
-            <Form.Label className="form-label">Régime</Form.Label>
-            <Form.Select size="sm" value={selectedRegime} onChange={e => setSelectedRegime(e.target.value)} className="custom-select">
-              {regimes.map(r => (
-                <option key={r} value={r}>
-                  {r}
+            <Form.Label className="form-label">Année</Form.Label>
+            <Form.Select size="sm" value={selectedAnnee} onChange={e => setSelectedAnnee(e.target.value)} className="custom-select">
+              {annees.map(a => (
+                <option key={a} value={a}>
+                  {a}
                 </option>
               ))}
             </Form.Select>
@@ -597,7 +643,7 @@ const DeclarationCNSS = () => {
               </tr>
             </thead>
             <tbody>
-              {console.log('Paginated Employees:', paginatedEmployees)} {/* Debug: Log paginated employees */}
+              {console.log('Paginated Employees:', paginatedEmployees)}
               {paginatedEmployees.length > 0 ? (
                 paginatedEmployees.map(e => (
                   <tr key={e.ligne}>
@@ -655,7 +701,7 @@ const DeclarationCNSS = () => {
             variant="outline-primary"
             size="sm"
             disabled={currentPage === 1}
-            onClick={() => setCurrentPage(p => Math.max(1, p - 1))}
+            onClick={() => handlePageChange(currentPage - 1)}
             className="pagination-btn prev-btn"
           >
             <svg width="16" height="16" fill="currentColor" viewBox="0 0 16 16" className="bi bi-chevron-left">
@@ -674,7 +720,7 @@ const DeclarationCNSS = () => {
               key={i}
               variant={currentPage === i + 1 ? 'primary' : 'outline-primary'}
               size="sm"
-              onClick={() => setCurrentPage(i + 1)}
+              onClick={() => handlePageChange(i + 1)}
               className={`pagination-btn page-btn ${currentPage === i + 1 ? 'active' : ''}`}
             >
               {i + 1}
@@ -684,7 +730,7 @@ const DeclarationCNSS = () => {
             variant="outline-primary"
             size="sm"
             disabled={currentPage === totalPages}
-            onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}
+            onClick={() => handlePageChange(currentPage + 1)}
             className="pagination-btn next-btn"
           >
             Suivant
@@ -706,6 +752,9 @@ const DeclarationCNSS = () => {
           </Button>
           <Button variant="primary" onClick={generatePDF} className="export-btn">
             PDF
+          </Button>
+          <Button variant="info" onClick={generateTextFile} className="export-btn">
+            Texte
           </Button>
         </div>
       </div>

@@ -92,4 +92,42 @@ exports.getAll = (req, res) => {
     }
     res.json(results);
   });
+
+};
+exports.addSociete = (req, res) => {
+  const { nom, matriculeFiscal, adresse, numCnss, activite } = req.body;
+
+  if (!nom || !matriculeFiscal || !adresse || !numCnss || !activite) {
+    return res.status(400).json({ message: 'Tous les champs sont requis.' });
+  }
+
+
+  const sql = `
+    INSERT INTO Societes (nom, matriculeFiscal, adresse, numCnss, activite)
+    VALUES (?, ?, ?, ?, ?)
+  `;
+
+  db.query(sql, [nom, matriculeFiscal, adresse, numCnss, activite], (err, result) => {
+    if (err) {
+      console.error('❌ Erreur lors de l’ajout de la société:', err);
+      return res.status(500).json({ message: 'Erreur lors de l’ajout de la société', error: err.message });
+    }
+    res.status(201).json({ message: 'Société ajoutée avec succès !', id: result.insertId });
+  });
+};
+
+exports.getAllSocietes = (req, res) => {
+  const sql = 'SELECT nom, adresse, matriculeFiscal, numCnss FROM Societes';
+  db.query(sql, (err, results) => {
+    if (err) {
+      console.error('❌ Erreur lors de la récupération des sociétés:', err);
+      return res.status(500).json({ message: 'Erreur lors de la récupération des sociétés', error: err.message });
+    }
+    // Include "Tous" as a special option with default values
+    const societes = [
+      { nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' },
+      ...results
+    ];
+    res.json(societes);
+  });
 };

@@ -40,7 +40,27 @@ connection.connect((err) => {
         if (err) throw err;
         console.log('✅ Table Employes créée ou déjà existante');
 
-        connection.end();
+        // Table Societes
+        const createSocietesTable = `
+          CREATE TABLE IF NOT EXISTS Societes (
+            id INT AUTO_INCREMENT PRIMARY KEY,
+            nom VARCHAR(100) NOT NULL,
+            matriculeFiscal VARCHAR(50) NOT NULL,
+            numCnss VARCHAR(50) NOT NULL,
+            adresse VARCHAR(255) NOT NULL,
+            activite VARCHAR(255) NOT NULL
+          )
+        `;
+        connection.query(createSocietesTable, (err) => {
+          if (err) throw err;
+          console.log('✅ Table Societes créée ou déjà existante');
+
+          // Fermer la connexion
+          connection.end((err) => {
+            if (err) throw err;
+            console.log('✅ Connexion MySQL fermée');
+          });
+        });
       });
     });
   });
