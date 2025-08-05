@@ -15,35 +15,34 @@ const Info = () => {
   }, []);
 
   const fetchSocietes = async () => {
-  try {
-    const response = await axios.get('http://localhost:5000/api/employers/get-soc');
-    
-    if (!response.data.success) {
-      throw new Error(response.data.message || 'Erreur inconnue du serveur');
-    }
-
-    setSocietes(response.data.data);
-    setErrorMessage('');
-  } catch (error) {
-    console.error('Erreur lors du chargement des sociétés :', error);
-    setErrorMessage(`Erreur lors du chargement des sociétés : ${error.response?.data?.message || error.message}`);
-    setSocietes([]);
-  }
-};
-
-const handleDelete = async (id) => {
-  if (window.confirm('Êtes-vous sûr de vouloir supprimer cette société ?')) {
     try {
-      await axios.delete(`http://localhost:5000/api/employers/delete-soc/${id}`);
-      setSocietes(prev => prev.filter(s => s.id !== id));
+      const response = await axios.get('http://localhost:5000/api/employers/get-soc');
+      
+      if (!response.data.success) {
+        throw new Error(response.data.message || 'Erreur inconnue du serveur');
+      }
+
+      setSocietes(response.data.data);
       setErrorMessage('');
     } catch (error) {
-      console.error('Erreur lors de la suppression :', error);
-      setErrorMessage(`Erreur lors de la suppression : ${error.response?.data?.message || error.message}`);
+      console.error('Erreur lors du chargement des sociétés :', error);
+      setErrorMessage(`Erreur lors du chargement des sociétés : ${error.response?.data?.message || error.message}`);
+      setSocietes([]);
     }
-  }
-};
+  };
 
+  const handleDelete = async (id) => {
+    if (window.confirm('Êtes-vous sûr de vouloir supprimer cette société ?')) {
+      try {
+        await axios.delete(`http://localhost:5000/api/employers/delete-soc/${id}`);
+        setSocietes(prev => prev.filter(s => s.id !== id));
+        setErrorMessage('');
+      } catch (error) {
+        console.error('Erreur lors de la suppression :', error);
+        setErrorMessage(`Erreur lors de la suppression : ${error.response?.data?.message || error.message}`);
+      }
+    }
+  };
 
   const handleEdit = (id) => {
     navigate(`/modifier-soc/${id}`);
@@ -90,16 +89,16 @@ const handleDelete = async (id) => {
                     <td>
                       <Button
                         variant="warning"
-                        onClick={() => handleEdit(societe.id)}
                         className="me-2"
                         title="Modifier"
+                        onClick={() => handleEdit(societe.id)}
                       >
                         <FaEdit />
                       </Button>
                       <Button
                         variant="danger"
-                        onClick={() => handleDelete(societe.id)}
                         title="Supprimer"
+                        onClick={() => handleDelete(societe.id)}
                       >
                         <FaTrash />
                       </Button>

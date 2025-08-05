@@ -2,6 +2,7 @@ const db = require('../db');
 const xlsx = require('xlsx');
 const fs = require('fs');
 
+// Existing importExcel function (unchanged)
 exports.importExcel = (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: 'Aucun fichier envoyé.' });
@@ -29,12 +30,11 @@ exports.importExcel = (req, res) => {
         brute3,
       } = row;
 
-      if (!nom ) {
+      if (!nom) {
         console.log('Ligne ignorée : nom ou prénom manquant.');
         return;
       }
 
-      // ✅ Conversion forcée en nombres
       const brute1Num = parseFloat(brute1) || 0;
       const brute2Num = parseFloat(brute2) || 0;
       const brute3Num = parseFloat(brute3) || 0;
@@ -72,6 +72,7 @@ exports.importExcel = (req, res) => {
   }
 };
 
+// Existing deleteAll function (unchanged)
 exports.deleteAll = (req, res) => {
   const sql = 'DELETE FROM Employes';
   db.query(sql, (err) => {
@@ -83,6 +84,7 @@ exports.deleteAll = (req, res) => {
   });
 };
 
+// Existing getAll function (unchanged)
 exports.getAll = (req, res) => {
   const sql = 'SELECT * FROM Employes';
   db.query(sql, (err, results) => {
@@ -92,15 +94,15 @@ exports.getAll = (req, res) => {
     }
     res.json(results);
   });
-
 };
+
+// Existing addSociete function (unchanged)
 exports.addSociete = (req, res) => {
   const { nom, matriculeFiscal, adresse, numCnss, activite } = req.body;
 
   if (!nom || !matriculeFiscal || !adresse || !numCnss || !activite) {
     return res.status(400).json({ message: 'Tous les champs sont requis.' });
   }
-
 
   const sql = `
     INSERT INTO Societes (nom, matriculeFiscal, adresse, numCnss, activite)
@@ -116,6 +118,7 @@ exports.addSociete = (req, res) => {
   });
 };
 
+// Existing getAllSocietes function (unchanged)
 exports.getAllSocietes = (req, res) => {
   const sql = 'SELECT id, nom, adresse, matriculeFiscal, numCnss, activite FROM Societes';
   db.query(sql, (err, results) => {
@@ -128,7 +131,6 @@ exports.getAllSocietes = (req, res) => {
       });
     }
     
-    // Formater les résultats
     const formattedResults = results.map(societe => ({
       id: societe.id,
       nom: societe.nom || 'Non spécifié',
@@ -144,37 +146,130 @@ exports.getAllSocietes = (req, res) => {
     });
   });
 };
+
+// New deleteSociete function
 exports.deleteSociete = (req, res) => {
+  console.log(`Received DELETE request for society ID: ${req.params.id}`);
   const { id } = req.params;
-  
-  if (!id) {
-    return res.status(400).json({ 
+  if (!id || isNaN(id)) {
+    return res.status(400).json({
       success: false,
-      message: "ID de la société manquant" 
+      message: 'Invalid ID format'
     });
   }
-
   const sql = 'DELETE FROM Societes WHERE id = ?';
   db.query(sql, [id], (err, result) => {
     if (err) {
-      console.error('❌ Erreur lors de la suppression:', err);
-      return res.status(500).json({ 
+      console.error('❌ Erreur lors de la suppression de la société:', err);
+      return res.status(500).json({
         success: false,
-        message: 'Erreur lors de la suppression', 
-        error: err.message 
+        message: 'Erreur lors de la suppression de la société',
+        error: err.message
       });
     }
-
     if (result.affectedRows === 0) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        message: `Aucune société trouvée avec l'ID ${id}` 
+        message: 'Société non trouvée'
       });
     }
-
-    res.json({ 
+    res.status(204).json({
       success: true,
-      message: `Société ${id} supprimée avec succès` 
+      message: 'Société supprimée avec succès'
     });
   });
+};
+
+exports.getSocieteById = (req, res) => {
+  const { id } = req.params;
+
+  // Validate ID
+  if (!id || isNaN(id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid ID format'
+    });
+  }
+
+  const sql = 'SELECT id, nom, matriculeFiscal, adresse, numCnss, activite FROM societes WHERE id = ?';
+  db.query(sql, [id], (err, results) => {
+    if (err) {
+      console.error('❌ Erreur lors de la récupération de la société:', err);
+      return res.status(500).json({
+        success: false,
+        message: 'Erreur lors de la récupération de la société',
+        error: err.message
+      });
+    }
+
+    if (results.length === 0) {
+      return res.status(404).json({
+        success: false,
+        message: 'Société non trouvée'
+      });
+    }
+
+    const societe = results[0];
+    res.json({
+      success: true,
+      nom: societe.nom || '',
+      matriculeFiscal: societe.matriculeFiscal || '',
+      adresse: societe.adresse || '',
+      numCnss: societe.numCnss || '',
+      activite: societe.activite || '',
+
+    });
+  });
+};
+// employerController.js
+exports.updateSociete = (req, res) => {
+  const { id } = req.params;
+  const { nom, matriculeFiscal, adresse, numCnss, activite} = req.body;
+
+  if (!id || isNaN(id)) {
+    return res.status(400).json({
+      success: false,
+      message: 'Invalid ID format'
+    });
+  }
+
+  if (!nom || !matriculeFiscal || !adresse || !numCnss || !activite) {
+    return res.status(400).json({
+      success: false,
+      message: 'Tous les champs obligatoires sont requis.'
+    });
+  }
+
+  const sql = `
+    UPDATE societes
+    SET nom = ?, matriculeFiscal = ?, adresse = ?, numCnss = ?, activite = ?
+    WHERE id = ?
+  `;
+
+  db.query(
+    sql,
+    [nom, matriculeFiscal, adresse, numCnss, activite, id],
+    (err, result) => {
+      if (err) {
+        console.error('❌ Erreur lors de la modification de la société:', err);
+        return res.status(500).json({
+          success: false,
+          message: 'Erreur lors de la modification de la société',
+          error: err.message
+        });
+      }
+
+      if (result.affectedRows === 0) {
+        return res.status(404).json({
+          success: false,
+          message: 'Société non trouvée'
+        });
+      }
+
+      res.json({
+        success: true,
+        message: 'Société modifiée avec succès'
+      });
+    }
+  );
 };
