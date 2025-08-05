@@ -1,8 +1,23 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { Button, Container, Form, Alert, Row, Col } from 'react-bootstrap';
-import './Ajouter.css'; // Import the CSS file
+import { Button, Container, Form, Alert, Row, Col, ListGroup } from 'react-bootstrap';
+import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
+import L from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import './Ajouter.css';
+
+// 🛠️ Import des images pour l'icône du marker
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+
+// 📌 Définition de l'icône personnalisée
+const defaultIcon = L.icon({
+  iconUrl: markerIcon,
+  shadowUrl: markerShadow,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+});
 
 const Ajouter = () => {
   const navigate = useNavigate();
@@ -12,33 +27,127 @@ const Ajouter = () => {
     adresse: '',
     numCnss: '',
     activite: '',
+    coordinates: { lat: 36.8065, lng: 10.1815 },
   });
   const [errors, setErrors] = useState({});
   const [submitStatus, setSubmitStatus] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [addressSuggestions, setAddressSuggestions] = useState([]);
+  const [mapCenter, setMapCenter] = useState({ lat: 36.8065, lng: 10.1815 });
+  const [markerPosition, setMarkerPosition] = useState({ lat: 36.8065, lng: 10.1815 });
+  const inputRef = useRef(null);
 
-  // Handle input changes
+  // 📌 Récupérer l'adresse à partir des coordonnées
+  const getAddressFromCoordinates = async (lat, lon) => {
+    try {
+      const response = await axios.get("https://nominatim.openstreetmap.org/reverse", {
+        params: {
+          lat,
+          lon,
+          format: "json",
+        },
+        headers: {
+          "User-Agent": "projetERP/1.0 (your-email@example.com)",
+        },
+      });
+      return response.data.display_name || "";
+    } catch (error) {
+      console.error("Erreur lors du reverse geocoding :", error);
+      return "";
+    }
+  };
+
+  // 📍 Me localiser
+  const handleLocate = () => {
+    if (!navigator.geolocation) {
+      alert("La géolocalisation n'est pas prise en charge par votre navigateur.");
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const { latitude, longitude } = position.coords;
+        const address = await getAddressFromCoordinates(latitude, longitude);
+
+        setMapCenter({ lat: latitude, lng: longitude });
+        setMarkerPosition({ lat: latitude, lng: longitude });
+
+        setFormData((prev) => ({
+          ...prev,
+          coordinates: { lat: latitude, lng: longitude },
+          adresse: address,
+        }));
+      },
+      (error) => {
+        console.error("Erreur de géolocalisation:", error);
+        alert("Impossible d'obtenir votre position.");
+      }
+    );
+  };
+
   const handleChange = (e) => {
     const { name, value } = e.target;
     setFormData({ ...formData, [name]: value });
     setErrors({ ...errors, [name]: '' });
   };
 
-  // Validate form data
+  const fetchAddressSuggestions = async (query) => {
+    if (!query || query.length < 3) {
+      setAddressSuggestions([]);
+      return;
+    }
+    try {
+      const response = await axios.get('https://nominatim.openstreetmap.org/search', {
+        params: {
+          q: query,
+          format: 'json',
+          addressdetails: 1,
+          limit: 5,
+          countrycodes: 'tn',
+        },
+        headers: {
+          'User-Agent': 'projetERP/1.0 (your-email@example.com)',
+        },
+      });
+      setAddressSuggestions(response.data);
+    } catch (err) {
+      console.error('Erreur lors de la recherche d’adresse:', err.message);
+      setAddressSuggestions([]);
+    }
+  };
+
+  const handleAddressChange = (e) => {
+    const value = e.target.value;
+    setFormData({ ...formData, adresse: value });
+    setErrors({ ...errors, adresse: '' });
+    fetchAddressSuggestions(value);
+  };
+
+  const handleSuggestionSelect = (suggestion) => {
+    const { display_name, lat, lon } = suggestion;
+    const newLat = parseFloat(lat);
+    const newLng = parseFloat(lon);
+    setFormData({
+      ...formData,
+      adresse: display_name,
+      coordinates: { lat: newLat, lng: newLng },
+    });
+    setMapCenter({ lat: newLat, lng: newLng });
+    setMarkerPosition({ lat: newLat, lng: newLng });
+    setAddressSuggestions([]);
+  };
+
   const validateForm = () => {
     const newErrors = {};
     if (!formData.nom.trim()) newErrors.nom = 'Le nom de la société est requis.';
     if (!formData.matriculeFiscal.trim()) newErrors.matriculeFiscal = 'Le matricule fiscal est requis.';
     if (!formData.adresse.trim()) newErrors.adresse = 'L’adresse est requise.';
-    if (!formData.numCnss.trim()) {
-      newErrors.numCnss = 'Le numéro CNSS est requis.';
-    } 
+    if (!formData.numCnss.trim()) newErrors.numCnss = 'Le numéro CNSS est requis.';
     if (!formData.activite.trim()) newErrors.activite = 'L’activité est requise.';
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
 
-  // Handle form submission
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!validateForm()) return;
@@ -53,7 +162,11 @@ const Ajouter = () => {
         adresse: '',
         numCnss: '',
         activite: '',
+        coordinates: { lat: 36.8065, lng: 10.1815 },
       });
+      setMarkerPosition({ lat: 36.8065, lng: 10.1815 });
+      setMapCenter({ lat: 36.8065, lng: 10.1815 });
+      setAddressSuggestions([]);
     } catch (err) {
       console.error('Erreur lors de l’ajout de la société:', err.message, err.response);
       setSubmitStatus({
@@ -65,7 +178,15 @@ const Ajouter = () => {
     }
   };
 
-  
+  const MapHandler = ({ center }) => {
+    const map = useMap();
+    useEffect(() => {
+      if (map && center) {
+        map.setView([center.lat, center.lng], 15);
+      }
+    }, [map, center]);
+    return null;
+  };
 
   return (
     <Container className="py-4">
@@ -111,14 +232,68 @@ const Ajouter = () => {
               <Form.Group className="mb-3" controlId="adresse">
                 <Form.Label>Adresse</Form.Label>
                 <Form.Control
+                  ref={inputRef}
                   type="text"
                   name="adresse"
                   value={formData.adresse}
-                  onChange={handleChange}
+                  onChange={handleAddressChange}
                   isInvalid={!!errors.adresse}
                   placeholder="Entrez l’adresse"
                 />
                 <Form.Control.Feedback type="invalid">{errors.adresse}</Form.Control.Feedback>
+
+                {addressSuggestions.length > 0 && (
+                  <ListGroup className="address-suggestions">
+                    {addressSuggestions.map((suggestion) => (
+                      <ListGroup.Item
+                        key={suggestion.place_id}
+                        action
+                        onClick={() => handleSuggestionSelect(suggestion)}
+                      >
+                        {suggestion.display_name}
+                      </ListGroup.Item>
+                    ))}
+                  </ListGroup>
+                )}
+
+                <Button variant="secondary" onClick={handleLocate} className="mt-2 mb-2">
+                  📍 Me localiser
+                </Button>
+
+                <div className="map-container mt-2">
+                  <MapContainer
+                    center={[mapCenter.lat, mapCenter.lng]}
+                    zoom={13}
+                    style={{ height: '200px', width: '100%' }}
+                  >
+                    <TileLayer
+                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                    />
+                    {markerPosition && (
+                      <Marker
+                        position={[markerPosition.lat, markerPosition.lng]}
+                        icon={defaultIcon}
+                        draggable={true}
+                        eventHandlers={{
+                          dragend: async (e) => {
+                            const newPos = e.target.getLatLng();
+                            const address = await getAddressFromCoordinates(newPos.lat, newPos.lng);
+
+                            setMarkerPosition({ lat: newPos.lat, lng: newPos.lng });
+                            setMapCenter({ lat: newPos.lat, lng: newPos.lng });
+                            setFormData((prev) => ({
+                              ...prev,
+                              coordinates: { lat: newPos.lat, lng: newPos.lng },
+                              adresse: address,
+                            }));
+                          },
+                        }}
+                      />
+                    )}
+                    <MapHandler center={mapCenter} />
+                  </MapContainer>
+                </div>
               </Form.Group>
             </Col>
             <Col md={6}>
@@ -130,7 +305,7 @@ const Ajouter = () => {
                   value={formData.numCnss}
                   onChange={handleChange}
                   isInvalid={!!errors.numCnss}
-                  placeholder="Ex:"
+                  placeholder="Ex: 123456"
                 />
                 <Form.Control.Feedback type="invalid">{errors.numCnss}</Form.Control.Feedback>
               </Form.Group>
@@ -149,7 +324,6 @@ const Ajouter = () => {
             <Form.Control.Feedback type="invalid">{errors.activite}</Form.Control.Feedback>
           </Form.Group>
           <div className="d-flex justify-content-end gap-2">
-          
             <Button variant="primary" type="submit" disabled={loading}>
               {loading ? 'Enregistrement...' : 'Ajouter'}
             </Button>

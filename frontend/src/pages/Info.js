@@ -15,36 +15,35 @@ const Info = () => {
   }, []);
 
   const fetchSocietes = async () => {
-    try {
-      const response = await axios.get('http://localhost:5000/api/employers/get-soc');
-      console.log('Societes API Response:', response.data);
-      // Filter out societies with nom === 'Tous'
-      const filteredSocietes = response.data.filter(societe => societe.nom !== 'Tous');
-      if (filteredSocietes.length === 0) {
-        setErrorMessage('Aucune société disponible après filtrage.');
-      } else {
-        setSocietes(filteredSocietes);
-        setErrorMessage('');
-      }
-    } catch (error) {
-      console.error('Erreur lors du chargement des sociétés :', error.message);
-      setErrorMessage(`Erreur lors du chargement des sociétés : ${error.message}`);
-      setSocietes([]);
+  try {
+    const response = await axios.get('http://localhost:5000/api/employers/get-soc');
+    
+    if (!response.data.success) {
+      throw new Error(response.data.message || 'Erreur inconnue du serveur');
     }
-  };
 
-  const handleDelete = async (id) => {
-    if (window.confirm('Êtes-vous sûr de vouloir supprimer cette société ?')) {
-      try {
-        await axios.delete(`http://localhost:5000/api/societes/${id}`);
-        setSocietes(societes.filter(s => s.id !== id)); // Update state without refetching
-        setErrorMessage('');
-      } catch (error) {
-        console.error('Erreur lors de la suppression :', error.message);
-        setErrorMessage(`Erreur lors de la suppression : ${error.message}`);
-      }
+    setSocietes(response.data.data);
+    setErrorMessage('');
+  } catch (error) {
+    console.error('Erreur lors du chargement des sociétés :', error);
+    setErrorMessage(`Erreur lors du chargement des sociétés : ${error.response?.data?.message || error.message}`);
+    setSocietes([]);
+  }
+};
+
+const handleDelete = async (id) => {
+  if (window.confirm('Êtes-vous sûr de vouloir supprimer cette société ?')) {
+    try {
+      await axios.delete(`http://localhost:5000/api/employers/delete-soc/${id}`);
+      setSocietes(prev => prev.filter(s => s.id !== id));
+      setErrorMessage('');
+    } catch (error) {
+      console.error('Erreur lors de la suppression :', error);
+      setErrorMessage(`Erreur lors de la suppression : ${error.response?.data?.message || error.message}`);
     }
-  };
+  }
+};
+
 
   const handleEdit = (id) => {
     navigate(`/modifier-soc/${id}`);

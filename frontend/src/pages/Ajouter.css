@@ -5,3 +5,333 @@
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
   margin-top: 7rem; /* Adds 3rem (48px) of space above the card */
 }
+.address-suggestions {
+  position: absolute;
+  z-index: 1000;
+  max-height: 200px;
+  overflow-y: auto;
+  width: calc(100% - 30px); /* fix width for margin/padding */
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: #fff;
+  margin-top: 0.25rem;
+  left: 15px;
+}
+
+/* Fix map height on smaller devices */
+.map-container {
+  height: 200px;
+  width: 100%;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-top: 0.5rem;
+}
+
+/* Responsive Fixes */
+@media (max-width: 768px) {
+  .col-md-6 {
+    flex: 0 0 100%;
+    max-width: 100%;
+  }
+
+  .ajouter-card {
+    padding: 1rem;
+    margin: 1rem auto;
+  }
+
+  .address-suggestions {
+    left: 10px;
+    width: calc(100% - 20px);
+  }}
+  .ajouter-card {
+  background: #fff;
+  border-radius: 10px;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  padding: 20px;
+  margin-bottom: 20px;
+}
+
+.table-responsive {
+  border-radius: 8px;
+  overflow: hidden;
+}
+
+.table {
+  margin-bottom: 0;
+}
+
+.table th {
+  background-color: #f8f9fa;
+  color: #333;
+  font-weight: 600;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+.btn-primary {
+  background-color: #007bff;
+  border-color: #007bff;
+  transition: all 0.3s ease;
+}
+
+.btn-primary:hover {
+  background-color: #0056b3;
+  border-color: #004085;
+}
+
+.btn-warning {
+  background-color: #ffc107;
+  border-color: #ffc107;
+}
+
+.btn-danger {
+  background-color: #dc3545;
+  border-color: #dc3545;
+}
+
+.alert {
+  border-radius: 6px;
+  margin-bottom: 20px;
+}
+
+/* Modern Modal Styling */
+.modern-modal .modal-content {
+  border-radius: 12px;
+  overflow: hidden;
+  border: none;
+}
+
+.modern-modal .modal-header {
+  border-bottom: none;
+  padding: 20px;
+}
+
+.modern-modal .modal-body {
+  padding: 20px;
+  font-size: 16px;
+  color: #333;
+}
+
+.modern-modal .modal-footer {
+  padding: 15px 20px;
+}
+
+.modern-modal .btn {
+  border-radius: 6px;
+  padding: 8px 20px;
+  font-weight: 500;
+  transition: all 0.3s ease;
+}
+
+.modern-modal .btn-outline-secondary {
+  border-color: #6c757d;
+  color: #6c757d;
+}
+
+.modern-modal .btn-outline-secondary:hover {
+  background-color: #6c757d;
+  color: #fff;
+}
+
+.modern-modal .btn-danger {
+  background-color: #dc3545;
+  border-color: #dc3545;
+}
+
+.modern-modal .btn-danger:hover {
+  background-color: #c82333;
+  border-color: #bd2130;
+}
+/* General container for Info.js */
+.info-card {
+  border-radius: 8px;
+  border: none;
+  background-color: #ffffff;
+  overflow: hidden;
+}
+
+/* Table styling */
+.info-table {
+  margin-bottom: 0;
+  font-size: 0.95rem;
+}
+
+.info-table th {
+  background-color: #f8f9fa;
+  color: #333;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.85rem;
+  padding: 12px;
+  vertical-align: middle;
+}
+
+.info-table td {
+  vertical-align: middle;
+  padding: 10px;
+}
+
+.info-table tbody tr:hover {
+  background-color: #f1f3f5;
+}
+
+/* Action buttons */
+.info-action-button {
+  transition: all 0.2s ease;
+  padding: 6px 12px;
+  border-radius: 6px;
+}
+
+.info-action-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+.info-action-button svg {
+  font-size: 1rem;
+}
+
+/* Add button */
+.info-add-button {
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  transition: all 0.2s ease;
+}
+
+.info-add-button:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+}
+
+/* Alerts */
+.info-alert {
+  border-radius: 6px;
+  margin-bottom: 1.5rem;
+  padding: 12px;
+  font-size: 0.95rem;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .info-table {
+    font-size: 0.85rem;
+  }
+
+  .info-table th,
+  .info-table td {
+    padding: 8px;
+  }
+
+  .info-action-button {
+    padding: 4px 8px;
+  }
+
+  .info-add-button {
+    padding: 6px 12px;
+    font-size: 0.9rem;
+  }
+}
+/* General container for Info.js */
+.info-card {
+  border-radius: 8px !important;
+  border: none !important;
+  background-color: #ffffff !important;
+  overflow: hidden !important;
+}
+
+/* Table styling */
+.info-table {
+  margin-bottom: 0 !important;
+  font-size: 0.95rem !important;
+}
+
+.info-table th {
+  background-color: #f8f9fa !important;
+  color: #333 !important;
+  font-weight: 600 !important;
+  text-transform: uppercase !important;
+  font-size: 0.85rem !important;
+  padding: 12px !important;
+  vertical-align: middle !important;
+}
+
+.info-table td {
+  vertical-align: middle !important;
+  padding: 10px !important;
+}
+
+.info-table tbody tr:hover {
+  background-color: #f1f3f5 !important;
+}
+
+/* Action buttons */
+.info-action-button {
+  transition: all 0.2s ease !important;
+  padding: 6px 12px !important;
+  border-radius: 6px !important;
+}
+
+.info-action-button:hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+}
+
+.info-action-button svg {
+  font-size: 1rem !important;
+}
+
+/* Add button */
+.info-add-button {
+  font-weight: 500 !important;
+  padding: 8px 16px !important;
+  border-radius: 6px !important;
+  display: flex !important;
+  align-items: center !important;
+  transition: all 0.2s ease !important;
+  background-color: #007bff !important; /* Bootstrap primary color as fallback */
+  color: #ffffff !important;
+  border: 2px solid #0056b3 !important; /* Debugging border */
+  z-index: 10 !important; /* Ensure button is not hidden */
+  visibility: visible !important;
+}
+
+.info-add-button:hover {
+  transform: translateY(-1px) !important;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1) !important;
+  background-color: #0056b3 !important;
+}
+
+/* Alerts */
+.info-alert {
+  border-radius: 6px !important;
+  margin-bottom: 1.5rem !important;
+  padding: 12px !important;
+  font-size: 0.95rem !important;
+}
+
+/* Responsive adjustments */
+@media (max-width: 768px) {
+  .info-table {
+    font-size: 0.85rem !important;
+  }
+
+  .info-table th,
+  .info-table td {
+    padding: 8px !important;
+  }
+
+  .info-action-button {
+    padding: 4px 8px !important;
+  }
+
+  .info-add-button {
+    padding: 6px 12px !important;
+    font-size: 0.9rem !important;
+  }
+}

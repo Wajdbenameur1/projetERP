@@ -117,17 +117,64 @@ exports.addSociete = (req, res) => {
 };
 
 exports.getAllSocietes = (req, res) => {
-  const sql = 'SELECT nom, adresse, matriculeFiscal, numCnss FROM Societes';
+  const sql = 'SELECT id, nom, adresse, matriculeFiscal, numCnss, activite FROM Societes';
   db.query(sql, (err, results) => {
     if (err) {
       console.error('❌ Erreur lors de la récupération des sociétés:', err);
-      return res.status(500).json({ message: 'Erreur lors de la récupération des sociétés', error: err.message });
+      return res.status(500).json({ 
+        success: false,
+        message: 'Erreur lors de la récupération des sociétés', 
+        error: err.message 
+      });
     }
-    // Include "Tous" as a special option with default values
-    const societes = [
-      { nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' },
-      ...results
-    ];
-    res.json(societes);
+    
+    // Formater les résultats
+    const formattedResults = results.map(societe => ({
+      id: societe.id,
+      nom: societe.nom || 'Non spécifié',
+      adresse: societe.adresse || 'Non spécifié',
+      matriculeFiscal: societe.matriculeFiscal || 'Non spécifié',
+      numCnss: societe.numCnss || 'Non spécifié',
+      activite: societe.activite || 'Non spécifié'
+    }));
+
+    res.json({
+      success: true,
+      data: formattedResults
+    });
+  });
+};
+exports.deleteSociete = (req, res) => {
+  const { id } = req.params;
+  
+  if (!id) {
+    return res.status(400).json({ 
+      success: false,
+      message: "ID de la société manquant" 
+    });
+  }
+
+  const sql = 'DELETE FROM Societes WHERE id = ?';
+  db.query(sql, [id], (err, result) => {
+    if (err) {
+      console.error('❌ Erreur lors de la suppression:', err);
+      return res.status(500).json({ 
+        success: false,
+        message: 'Erreur lors de la suppression', 
+        error: err.message 
+      });
+    }
+
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ 
+        success: false,
+        message: `Aucune société trouvée avec l'ID ${id}` 
+      });
+    }
+
+    res.json({ 
+      success: true,
+      message: `Société ${id} supprimée avec succès` 
+    });
   });
 };

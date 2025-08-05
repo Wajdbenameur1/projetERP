@@ -5,7 +5,10 @@ import Dashboard from './pages/ImportExcel';
 import ImportExcel from './pages/ImportExcel';
 import DeclarationCNSS from './components/DeclarationCNSS';
 import Info from './pages/Info';
-import Ajouter from './pages/AjouterSocieté'
+import Ajouter from './pages/AjouterSocieté';
+import ModifierSociete from './pages/ModifierSociete';
+import 'bootstrap/dist/css/bootstrap.min.css';
+
 function App() {
   return (
     <Router>
@@ -16,8 +19,7 @@ function App() {
           <Route path="/declaration-cnss" element={<DeclarationCNSS />} />
           <Route path="/info-societe" element={<Info />} />
           <Route path="/ajouter-soc" element={<Ajouter />} />
-
-          {/* Ajouter d'autres routes ici si nécessaire */}
+          <Route path="/modifier-soc/:id" element={<ModifierSociete />} />
         </Routes>
       </MainLayout>
     </Router>

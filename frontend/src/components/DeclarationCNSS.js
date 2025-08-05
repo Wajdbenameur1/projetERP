@@ -1,3 +1,4 @@
+
 import React, { useState, useEffect, useMemo } from 'react';
 import axios from 'axios';
 import { Button, Table, Form, Container, Row, Col, Spinner, Alert } from 'react-bootstrap';
@@ -9,6 +10,8 @@ import './DeclarationCNSS.css';
 
 const DeclarationCNSS = () => {
   const rowsPerPage = 12;
+  const MAX_RETRIES = 3;
+  const RETRY_DELAY = 1000; // 1 second delay between retries
 
   const trimestres = {
     '1': ['janvier', 'février', 'mars'],
@@ -22,11 +25,6 @@ const DeclarationCNSS = () => {
     { label: 'Karama', code: '0334' },
     { label: 'Avantage1', code: '0248' },
     { label: 'Avantage2', code: '0249' },
-  ];
-
-  const allMonths = [
-    'janvier', 'février', 'mars', 'avril', 'mai', 'juin',
-    'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',
   ];
 
   const annees = Array.from({ length: 6 }, (_, i) => (2020 + i).toString());
@@ -44,9 +42,7 @@ const DeclarationCNSS = () => {
   });
   const [selectedAnnee, setSelectedAnnee] = useState('2025');
   const [selectedTrimestre, setSelectedTrimestre] = useState('1');
-  const [selectedMois, setSelectedMois] = useState(['janvier', 'février', 'mars']);
-  const [selectionMode, setSelectionMode] = useState('trimestre');
-  const [selectAll, setSelectAll] = useState(false);
+  const [selectedMois, setSelectedMois] = useState(trimestres['1']);
   const [errorMessage, setErrorMessage] = useState('');
   const [selectedRegime, setSelectedRegime] = useState('Karama');
 
@@ -57,24 +53,44 @@ const DeclarationCNSS = () => {
   );
 
   useEffect(() => {
-    const fetchData = async () => {
+    const fetchData = async (retryCount = 0) => {
       try {
         setLoading(true);
-        const { data: employeesData } = await axios.get('http://localhost:5000/api/employers');
-        console.log('Employees API Response:', employeesData);
+        const source = axios.CancelToken.source();
+        const timeout = setTimeout(() => {
+          source.cancel('Request timed out');
+        }, 5000); // 5-second timeout
 
-        const { data: societesData } = await axios.get('http://localhost:5000/api/employers/get-soc');
+        const [employeesResponse, societesResponse] = await Promise.all([
+          axios.get('http://localhost:5000/api/employers', {
+            cancelToken: source.token,
+            timeout: 5000
+          }),
+          axios.get('http://localhost:5000/api/employers/get-soc', {
+            cancelToken: source.token,
+            timeout: 5000
+          })
+        ]);
+
+        clearTimeout(timeout);
+
+        const employeesData = employeesResponse.data;
+        const societesData = societesResponse.data;
+
+        console.log('Employees API Response:', employeesData);
         console.log('Societes API Response:', societesData);
 
         if (!Array.isArray(employeesData) || employeesData.length === 0) {
-          setErrorMessage('Aucune donnée d’employés reçue de l’API. Vérifiez la connexion au serveur ou les données disponibles.');
+          setErrorMessage('Aucune donnée d’employés reçue de l’API. Vérifiez les données disponibles sur le serveur.');
           setEmployees([]);
-          setSocietes(societesData || [{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
+          setSocietes(Array.isArray(societesData) && societesData.length > 0
+            ? societesData
+            : [{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
           return;
         }
 
         if (!Array.isArray(societesData) || societesData.length === 0) {
-          setErrorMessage('Aucune société reçue de l’API. Vérifiez la connexion au serveur ou les données disponibles.');
+          setErrorMessage('Aucune société reçue de l’API. Vérifiez les données disponibles sur le serveur.');
           setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
         } else {
           setSocietes(societesData);
@@ -87,25 +103,14 @@ const DeclarationCNSS = () => {
             isNaN(parseFloat(e.brute3)) ? 0 : parseFloat(e.brute3),
           ];
 
-          const monthSalaries = selectionMode === 'trimestre' && trimestres[selectedTrimestre]
-            ? trimestres[selectedTrimestre].reduce((acc, mois, i) => {
-                acc[`brut_${mois}`] = salaries[i].toFixed(2);
-                return acc;
-              }, {})
-            : selectedMois.length > 0
-            ? selectedMois.reduce((acc, mois, i) => {
-                acc[`brut_${mois}`] = i < salaries.length ? salaries[i].toFixed(2) : '0.00';
-                return acc;
-              }, {})
-            : {
-                brut_1: salaries[0].toFixed(2),
-                brut_2: salaries[1].toFixed(2),
-                brut_3: salaries[2].toFixed(2),
-              };
+          const monthSalaries = trimestres[selectedTrimestre].reduce((acc, mois, i) => {
+            acc[`brut_${mois}`] = salaries[i].toFixed(2);
+            return acc;
+          }, {});
           const total = salaries.reduce((sum, salary) => sum + salary, 0);
 
           return {
-            ligne: idx + 1, // Initial ligne, will be reassigned after filtering
+            ligne: idx + 1,
             numcnss: e.numcnss || 'N/A',
             nomprenom: e.nom || 'N/A',
             me: e.matricule || 'N/A',
@@ -124,10 +129,28 @@ const DeclarationCNSS = () => {
         setEmployees(rows);
         setErrorMessage('');
       } catch (err) {
-        console.error('Erreur de récupération des données:', err.message, err.response);
-        setErrorMessage(`Erreur lors de la récupération des données: ${err.message}. Vérifiez que le serveur est en cours d’exécution.`);
-        setEmployees([]);
-        setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
+        if (axios.isCancel(err)) {
+          console.error('Request canceled:', err.message);
+          setErrorMessage('La requête a expiré. Vérifiez la connexion au serveur.');
+        } else {
+          console.error('Erreur de récupération des données:', {
+            message: err.message,
+            response: err.response ? {
+              status: err.response.status,
+              data: err.response.data,
+              headers: err.response.headers
+            } : null,
+            retryCount
+          });
+          if (retryCount < MAX_RETRIES) {
+            console.log(`Retrying request... Attempt ${retryCount + 1}/${MAX_RETRIES}`);
+            setTimeout(() => fetchData(retryCount + 1), RETRY_DELAY);
+            return;
+          }
+          setErrorMessage(`Erreur lors de la récupération des données: ${err.message}. Vérifiez que le serveur est en cours d’exécution.`);
+          setEmployees([]);
+          setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
+        }
       } finally {
         setLoading(false);
       }
@@ -139,7 +162,7 @@ const DeclarationCNSS = () => {
     const filtered = employees
       .filter(e => parseFloat(e.brut_trimestre) > 600.0)
       .filter(e => selectedRegime === 'Tous' || e.regime === selectedRegime)
-      .map((e, idx) => ({ ...e, ligne: idx + 1 })); // Reassign ligne starting from 1
+      .map((e, idx) => ({ ...e, ligne: idx + 1 }));
     console.log('Filtered Employees:', filtered);
     setFilteredEmployees(filtered);
     const newTotalPages = Math.max(1, Math.ceil(filtered.length / rowsPerPage));
@@ -156,32 +179,17 @@ const DeclarationCNSS = () => {
   }, [employees, selectedRegime]);
 
   useEffect(() => {
-    if (selectionMode === 'trimestre' && selectedTrimestre && trimestres[selectedTrimestre]) {
-      setSelectedMois(trimestres[selectedTrimestre]);
-      setSelectAll(false);
-    }
-
+    setSelectedMois(trimestres[selectedTrimestre]);
     const updatedEmployees = employees.map(e => {
       const salaries = [
         parseFloat(e.brute1) || 0,
         parseFloat(e.brute2) || 0,
         parseFloat(e.brute3) || 0,
       ];
-      const monthSalaries = selectionMode === 'trimestre' && trimestres[selectedTrimestre]
-        ? trimestres[selectedTrimestre].reduce((acc, mois, i) => {
-            acc[`brut_${mois}`] = salaries[i].toFixed(2);
-            return acc;
-          }, {})
-        : selectedMois.length > 0
-        ? selectedMois.reduce((acc, mois, i) => {
-            acc[`brut_${mois}`] = i < salaries.length ? salaries[i].toFixed(2) : '0.00';
-            return acc;
-          }, {})
-        : {
-            brut_1: salaries[0].toFixed(2),
-            brut_2: salaries[1].toFixed(2),
-            brut_3: salaries[2].toFixed(2),
-          };
+      const monthSalaries = trimestres[selectedTrimestre].reduce((acc, mois, i) => {
+        acc[`brut_${mois}`] = salaries[i].toFixed(2);
+        return acc;
+      }, {});
       const total = salaries.reduce((sum, salary) => sum + salary, 0);
       return {
         ...e,
@@ -195,37 +203,10 @@ const DeclarationCNSS = () => {
       ...e,
       ...updatedEmployees.find(emp => emp.ligne === e.ligne),
     })));
-  }, [selectedTrimestre, selectionMode, selectedMois]);
-
-  const handleSelectAll = () => {
-    if (selectionMode === 'mois') {
-      setSelectAll(!selectAll);
-      setSelectedMois(!selectAll ? ['janvier', 'février', 'mars'] : []);
-    }
-  };
-
-  const handleClearAll = () => {
-    if (selectionMode === 'mois') {
-      setSelectedMois([]);
-      setSelectAll(false);
-    }
-  };
-
-  const handleMonthToggle = (m) => {
-    if (selectionMode === 'mois' && allMonths.includes(m)) {
-      setSelectedMois(prev => {
-        let newMois = prev.includes(m) ? prev.filter(x => x !== m) : [...prev, m];
-        if (newMois.length > 3) {
-          newMois = newMois.slice(0, 3);
-        }
-        setSelectAll(newMois.length === 3 && newMois.every(month => ['janvier', 'février', 'mars'].includes(month)));
-        return newMois;
-      });
-    }
-  };
+  }, [selectedTrimestre]);
 
   const handleTrimestreChange = (t) => {
-    if (selectionMode === 'trimestre' && trimestres[t]) {
+    if (trimestres[t]) {
       setSelectedTrimestre(t);
     }
   };
@@ -242,7 +223,7 @@ const DeclarationCNSS = () => {
 
   const handleRegimeChange = (regime) => {
     setSelectedRegime(regime);
-    setCurrentPage(1); // Reset to first page when regime changes
+    setCurrentPage(1);
   };
 
   const handlePageChange = (newPage) => {
@@ -254,7 +235,7 @@ const DeclarationCNSS = () => {
 
   const generatePDF = () => {
     const doc = new jsPDF();
-    const displayMonths = selectedMois.length > 0 ? selectedMois : ['1', '2', '3'];
+    const displayMonths = selectedMois;
     for (let p = 1; p <= totalPages; p++) {
       if (p > 1) doc.addPage();
 
@@ -275,7 +256,7 @@ const DeclarationCNSS = () => {
       doc.text('DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES', 105, 36, { align: 'center' });
       let yPos = 44;
       doc.text(
-        `Année: ${selectedAnnee} – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`} – Page ${p}/${totalPages}`,
+        `Année: ${selectedAnnee} – Trimestre N°: ${selectedTrimestre || 'Non spécifié'} – Page ${p}/${totalPages}`,
         105,
         yPos,
         { align: 'center' }
@@ -332,7 +313,7 @@ const DeclarationCNSS = () => {
       }
     }
 
-    const filename = `Declaration_CNSS_${selectedAnnee}_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}_${selectedRegime}${
+    const filename = `Declaration_CNSS_${selectedAnnee}_T${selectedTrimestre}_${selectedRegime}${
       selectedSocieteData.nom !== 'Tous' ? `_${selectedSocieteData.nom}` : ''
     }.pdf`;
     doc.save(filename);
@@ -341,12 +322,12 @@ const DeclarationCNSS = () => {
   const generateExcel = async () => {
     const wb = new ExcelJS.Workbook();
     const ws = wb.addWorksheet('Déclaration CNSS');
-    const displayMonths = selectedMois.length > 0 ? selectedMois : ['1', '2', '3'];
+    const displayMonths = selectedMois;
 
     ws.addRow(['CAISSE NATIONALE DE SÉCURITÉ SOCIALE']).font = { bold: true };
     ws.addRow([`RÉGIME ${selectedRegime.toUpperCase()}`]).font = { bold: true };
     ws.addRow(['DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES']);
-    ws.addRow([`Année: ${selectedAnnee} – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`}`]);
+    ws.addRow([`Année: ${selectedAnnee} – Trimestre N°: ${selectedTrimestre || 'Non spécifié'}`]);
     if (selectedSocieteData.nom !== 'Tous') {
       ws.addRow([`Société: ${selectedSocieteData.nom}`]);
       ws.addRow([`N° CNSS Employeur: ${selectedSocieteData.numCnss || 'N/A'} – Matricule Fiscal: ${selectedSocieteData.matriculeFiscal || 'N/A'}`]);
@@ -393,14 +374,13 @@ const DeclarationCNSS = () => {
     ];
 
     const buffer = await wb.xlsx.writeBuffer();
-    const filename = `Declaration_CNSS_${selectedAnnee}_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}_${selectedRegime}${
+    const filename = `Declaration_CNSS_${selectedAnnee}_T${selectedTrimestre}_${selectedRegime}${
       selectedSocieteData.nom !== 'Tous' ? `_${selectedSocieteData.nom}` : ''
     }.xlsx`;
     saveAs(new Blob([buffer]), filename);
   };
 
   const generateTextFile = () => {
-    const trimestre = selectionMode === 'trimestre' ? selectedTrimestre : '1';
     const companyCnss = selectedSocieteData.numCnss || '0016391683';
     const regimeCode = regimes.find(r => r.label === selectedRegime)?.code || '0000';
     let textContent = '';
@@ -421,12 +401,12 @@ const DeclarationCNSS = () => {
         const matricule = e.me.replace(/P4/g, '00').padStart(10, '0');
         const cin = e.cin || 'N/A';
 
-        const line = `${companyCnss}${regimeCode}${trimestre}${selectedAnnee}${pageNum}${lineNum}${e.numcnss}${namePadded}${cin}${brutTrimestre}${matricule}\n`;
+        const line = `${companyCnss}${regimeCode}${selectedTrimestre}${selectedAnnee}${pageNum}${lineNum}${e.numcnss}${namePadded}${cin}${brutTrimestre}${matricule}\n`;
         textContent += line;
       });
     }
 
-    const filename = `Declaration_CNSS_${selectedAnnee}_${selectionMode === 'trimestre' ? `T${selectedTrimestre || 'Default'}` : 'Mois'}_${selectedRegime}${
+    const filename = `Declaration_CNSS_${selectedAnnee}_T${selectedTrimestre}_${selectedRegime}${
       selectedSocieteData.nom !== 'Tous' ? `_${selectedSocieteData.nom}` : ''
     }.txt`;
     const blob = new Blob([textContent], { type: 'text/plain;charset=utf-8' });
@@ -435,7 +415,7 @@ const DeclarationCNSS = () => {
 
   const handlePrint = () => {
     const printWindow = window.open('', '_blank');
-    const displayMonths = selectedMois.length > 0 ? selectedMois : ['1', '2', '3'];
+    const displayMonths = selectedMois;
     const html = `
       <html>
       <head>
@@ -468,7 +448,7 @@ const DeclarationCNSS = () => {
               <h4>CAISSE NATIONALE DE SÉCURITÉ SOCIALE</h4>
               <h5>RÉGIME ${selectedRegime.toUpperCase()}</h5>
               <h6>DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES</h6>
-              <p>Année: ${selectedAnnee} – ${selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${displayMonths.join(', ')}`} – Page ${p + 1}/${totalPages}</p>
+              <p>Année: ${selectedAnnee} – Trimestre N°: ${selectedTrimestre || 'Non spécifié'} – Page ${p + 1}/${totalPages}</p>
               ${selectedSocieteData.nom !== 'Tous' ? `
                 <p>Société: ${selectedSocieteData.nom}</p>
                 <p>N° CNSS Employeur: ${selectedSocieteData.numCnss || 'N/A'} – Matricule Fiscal: ${selectedSocieteData.matriculeFiscal || 'N/A'}</p>
@@ -533,7 +513,7 @@ const DeclarationCNSS = () => {
           <h2 className="header-subtitle">RÉGIME {selectedRegime.toUpperCase()}</h2>
           <h3 className="header-description">DÉCLARATION TRIMESTRIELLE DES SALAIRES</h3>
           <p className="header-info">
-            Année: {selectedAnnee} – {selectionMode === 'trimestre' ? `Trimestre N°: ${selectedTrimestre || 'Non spécifié'}` : `Mois: ${selectedMois.length > 0 ? selectedMois.join(', ') : '1, 2, 3'}`}
+            Année: {selectedAnnee} – Trimestre N°: {selectedTrimestre || 'Non spécifié'}
           </p>
           {selectedSocieteData.nom !== 'Tous' && (
             <>
@@ -592,76 +572,21 @@ const DeclarationCNSS = () => {
             </Form.Select>
           </Col>
           <Col xs={12} md={3} className="mb-3">
-            <Form.Label className="form-label fw-bold">Mode de sélection</Form.Label>
-            <div className="d-flex flex-wrap gap-3 mb-3">
-              <Form.Check
-                type="radio"
-                id="mode-trimestre"
-                label="Trimestre"
-                checked={selectionMode === 'trimestre'}
-                onChange={() => setSelectionMode('trimestre')}
-                className="form-check"
-              />
-              <Form.Check
-                type="radio"
-                id="mode-mois"
-                label="Mois individuels"
-                checked={selectionMode === 'mois'}
-                onChange={() => setSelectionMode('mois')}
-                className="form-check"
-              />
+            <Form.Label className="form-label fw-bold">Trimestre</Form.Label>
+            <div className="d-flex flex-wrap gap-3">
+              {Object.keys(trimestres).map(t => (
+                <Form.Check
+                  key={t}
+                  type="radio"
+                  id={`trimestre-${t}`}
+                  name="trimestre"
+                  label={`Trimestre ${t}`}
+                  checked={selectedTrimestre === t}
+                  onChange={() => handleTrimestreChange(t)}
+                  className="form-check"
+                />
+              ))}
             </div>
-            {selectionMode === 'trimestre' ? (
-              <div className="d-flex flex-wrap gap-3">
-                {Object.keys(trimestres).map(t => (
-                  <Form.Check
-                    key={t}
-                    type="radio"
-                    id={`trimestre-${t}`}
-                    name="trimestre"
-                    label={`Trimestre ${t}`}
-                    checked={selectedTrimestre === t}
-                    onChange={() => handleTrimestreChange(t)}
-                    className="form-check"
-                  />
-                ))}
-              </div>
-            ) : (
-              <div className="d-flex flex-column gap-3">
-                <div className="d-flex flex-wrap gap-3">
-                  <Form.Check
-                    type="checkbox"
-                    id="select-all"
-                    label="Sélectionner les trois premiers mois"
-                    checked={selectAll}
-                    onChange={handleSelectAll}
-                    className="form-check"
-                  />
-                  <Button
-                    variant="outline-secondary"
-                    size="sm"
-                    onClick={handleClearAll}
-                    className="export-btn"
-                  >
-                    Effacer tout
-                  </Button>
-                </div>
-                <div className="d-flex flex-wrap gap-3">
-                  {allMonths.map(m => (
-                    <Form.Check
-                      key={m}
-                      type="checkbox"
-                      id={`month-${m}`}
-                      label={m.charAt(0).toUpperCase() + m.slice(1)}
-                      checked={selectedMois.includes(m)}
-                      onChange={() => handleMonthToggle(m)}
-                      disabled={selectedMois.length >= 3 && !selectedMois.includes(m)}
-                      className="form-check"
-                    />
-                  ))}
-                </div>
-              </div>
-            )}
           </Col>
         </Row>
 
@@ -679,7 +604,7 @@ const DeclarationCNSS = () => {
                 <th style={{ width: '120px' }}>N° CNSS</th>
                 <th style={{ width: '200px' }}>Nom et prénoms</th>
                 <th style={{ width: '100px' }}>M.E</th>
-                {(selectedMois.length > 0 ? selectedMois : ['1', '2', '3']).map(m => (
+                {selectedMois.map(m => (
                   <th key={m} style={{ width: '120px' }}>
                     Brut {m.charAt(0).toUpperCase() + m.slice(1)}
                   </th>
@@ -695,7 +620,7 @@ const DeclarationCNSS = () => {
                     <td>{e.numcnss}</td>
                     <td>{e.nomprenom}</td>
                     <td>{e.me}</td>
-                    {(selectedMois.length > 0 ? selectedMois : ['1', '2', '3']).map(m => (
+                    {selectedMois.map(m => (
                       <td key={m}>{e[`brut_${m}`] || '0.00'}</td>
                     ))}
                     <td>{e.brut_trimestre || '0.00'}</td>
@@ -703,7 +628,7 @@ const DeclarationCNSS = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan={4 + (selectedMois.length > 0 ? selectedMois.length : 3)} className="text-center py-4">
+                  <td colSpan={4 + selectedMois.length} className="text-center py-4">
                     {errorMessage || 'Aucune donnée disponible. Vérifiez les filtres ou la connexion au serveur.'}
                   </td>
                 </tr>
@@ -712,7 +637,7 @@ const DeclarationCNSS = () => {
                 <tr className="table-total">
                   <td colSpan={3}>Total page</td>
                   <td></td>
-                  {(selectedMois.length > 0 ? selectedMois : ['1', '2', '3']).map(m => (
+                  {selectedMois.map(m => (
                     <td key={m}>
                       {paginatedEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)}
                     </td>
@@ -726,7 +651,7 @@ const DeclarationCNSS = () => {
                 <tr className="table-grand-total">
                   <td colSpan={3}>Total général</td>
                   <td></td>
-                  {(selectedMois.length > 0 ? selectedMois : ['1', '2', '3']).map(m => (
+                  {selectedMois.map(m => (
                     <td key={m}>
                       {filteredEmployees.reduce((sum, e) => sum + parseFloat(e[`brut_${m}`] || 0), 0).toFixed(2)}
                     </td>
