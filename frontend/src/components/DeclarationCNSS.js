@@ -75,25 +75,35 @@ const DeclarationCNSS = () => {
         clearTimeout(timeout);
 
         const employeesData = employeesResponse.data;
-        const societesData = societesResponse.data;
+        const societesData = societesResponse.data.data; // Accéder à la propriété 'data' du réponse
 
         console.log('Employees API Response:', employeesData);
-        console.log('Societes API Response:', societesData);
+        console.log('Societes API Response:', societesResponse.data);
+        console.log('Societes Data (extracted):', societesData);
+
+        // Validation des données des sociétés
+        if (!Array.isArray(societesData) || societesData.length === 0) {
+          console.warn('Aucune société reçue ou format invalide:', societesData);
+          setErrorMessage('Aucune société disponible. Vérifiez la base de données.');
+          setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
+        } else {
+          // Filtrer les sociétés avec un champ 'nom' valide
+          const validSocietes = societesData.filter(s => s.nom && typeof s.nom === 'string');
+          if (validSocietes.length === 0) {
+            console.warn('Aucune société avec un champ "nom" valide:', societesData);
+            setErrorMessage('Les données des sociétés sont invalides (champ "nom" manquant).');
+            setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
+          } else {
+            // Ajouter l'option "Tous" en tête de liste
+            setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }, ...validSocietes]);
+            console.log('Societes state updated:', [{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }, ...validSocietes]);
+          }
+        }
 
         if (!Array.isArray(employeesData) || employeesData.length === 0) {
           setErrorMessage('Aucune donnée d’employés reçue de l’API. Vérifiez les données disponibles sur le serveur.');
           setEmployees([]);
-          setSocietes(Array.isArray(societesData) && societesData.length > 0
-            ? societesData
-            : [{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
           return;
-        }
-
-        if (!Array.isArray(societesData) || societesData.length === 0) {
-          setErrorMessage('Aucune société reçue de l’API. Vérifiez les données disponibles sur le serveur.');
-          setSocietes([{ nom: 'Tous', adresse: '', matriculeFiscal: '', numCnss: '' }]);
-        } else {
-          setSocietes(societesData);
         }
 
         const rows = employeesData.map((e, idx) => {
@@ -212,6 +222,7 @@ const DeclarationCNSS = () => {
   };
 
   const handleSocieteChange = (nom) => {
+    console.log('Selected societe nom:', nom);
     const societe = societes.find(s => s.nom === nom) || {
       nom: 'Tous',
       adresse: '',
@@ -400,8 +411,9 @@ const DeclarationCNSS = () => {
         const brutTrimestre = (parseFloat(e.brut_trimestre || 0) * 1000).toFixed(0).padStart(10, '0');
         const matricule = e.me.replace(/P4/g, '00').padStart(10, '0');
         const cin = e.cin || 'N/A';
+        const soc=e.societe;
 
-        const line = `${companyCnss}${regimeCode}${selectedTrimestre}${selectedAnnee}${pageNum}${lineNum}${e.numcnss}${namePadded}${cin}${brutTrimestre}${matricule}\n`;
+        const line = `${companyCnss}${regimeCode}${selectedTrimestre}${selectedAnnee}${pageNum}${lineNum}${e.numcnss}${soc}${namePadded}${cin}${brutTrimestre}${matricule}\n`;
         textContent += line;
       });
     }

@@ -5,7 +5,7 @@ import { Icon } from '@iconify/react';
 import SimpleBar from 'simplebar';
 import 'simplebar/dist/simplebar.min.css';
 import PropTypes from 'prop-types';
-import logo from '../assets/images/logos/logo.svg';
+import logo from '../assets/images/orient.png';
 
 // Define sections outside the component for better performance
 const sections = [
@@ -59,7 +59,7 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
     >
       <div className="brand-logo d-flex align-items-center justify-content-between">
         <Link to="/" className="text-nowrap logo-img">
-          <img src={logo} alt="Logo" />
+          <img src={logo} alt="Logo" style={{ width: '150px' }} />
         </Link>
         <button
           type="button"
