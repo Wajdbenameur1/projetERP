@@ -7,6 +7,7 @@ import Dashboard from './pages/ImportExcel';
 import ImportExcel from './pages/ImportExcel';
 import DeclarationCNSS from './components/DeclarationCNSS';
 import Info from './pages/Info';
+import Journal from './pages/Journal';
 import Ajouter from './pages/AjouterSocieté';
 import ModifierSociete from './pages/ModifierSociete';
 import BookFlip from './components/BookFlip';
@@ -80,7 +81,19 @@ function App() {
               </ProtectedRoute>
             }
           />
+        <Route
+            path="/journal"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <Journal />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
         </Routes>
+        
+        
       </AuthProvider>
     </Router>
   );

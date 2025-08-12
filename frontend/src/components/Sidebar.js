@@ -17,7 +17,9 @@ const sections = [
     items: [
       { icon: 'tabler:home', label: 'Gestion Employées', href: '/' },
       { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: '/declaration-cnss' }, // Updated href
-      { icon: 'tabler:chart-donut-3', label: 'Information Societé', href: '/info-societe' }, // Updated href
+      { icon: 'tabler:chart-donut-3', label: 'Information Societé', href: '/info-societe' },
+      { icon: 'tabler:chart-donut-3', label: 'Journal', href: '/journal' }, // Updated href
+
 
     ],
   },

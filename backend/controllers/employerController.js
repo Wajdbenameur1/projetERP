@@ -219,3 +219,167 @@ exports.verifyToken = (req, res, next) => {
     res.status(401).json({ success: false, message: 'Token invalide ou expiré.' });
   }
 };
+
+
+exports.importJournal = async (req, res) => {
+  const society = req.params.society.toLowerCase();
+  const data = req.body;
+
+  console.log("Données reçues pour", society, ":", JSON.stringify(data.slice(0, 3), null, 2));
+
+  // Validation des données
+  if (!data || !Array.isArray(data)) {
+    return res.status(400).json({ 
+      success: false,
+      message: 'Données invalides: doit être un tableau' 
+    });
+  }
+
+  // Vérification des données minimales
+  const requiredFields = ['code', 'nom', 'regime', 'brut', 'net'];
+  const invalidRows = data.filter(row => 
+    !requiredFields.every(field => row[field] !== undefined && row[field] !== null)
+  );
+
+  if (invalidRows.length > 0) {
+    return res.status(400).json({
+      success: false,
+      message: `${invalidRows.length} lignes invalides (manque des champs obligatoires)`,
+      invalidRows: invalidRows.slice(0, 3) // Retourne les 3 premières lignes invalides
+    });
+  }
+
+  // Mapping des tables
+  const tableMap = {
+    'orient': 'Orient',
+    'cofem': 'Cofem',
+    'victory': 'Victory',
+    'aviculture': 'Aviculture'
+  };
+
+  const table = tableMap[society];
+  if (!table) {
+    return res.status(400).json({ 
+      success: false,
+      message: 'Société non reconnue' 
+    });
+  }
+
+  try {
+    // Démarrer une transaction
+    await new Promise((resolve, reject) => {
+      db.query('START TRANSACTION', (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+
+    // Supprimer les anciennes données
+    await new Promise((resolve, reject) => {
+      db.query(`DELETE FROM ${table}`, (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+
+    // Insérer les nouvelles données
+    const results = await Promise.all(data.map(row => {
+      return new Promise((resolve) => {
+        const sql = `
+          INSERT INTO ${table} (
+            code, nom, regime, j_t, cp, brut, 
+            cnss, net_impos, irpp, css, avance, 
+            pret_aid, prets_soc, prets_cnss, net, regl
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+
+        db.query(sql, [
+          row.code || '',
+          row.nom || '',
+          row.regime || '',
+          parseFloat(row.j_t) || 0,
+          parseFloat(row.cp) || 0,
+          parseFloat(row.brut) || 0,
+          parseFloat(row.cnss) || 0,
+          parseFloat(row.net_impos) || 0,
+          parseFloat(row.irpp) || 0,
+          parseFloat(row.css) || 0,
+          parseFloat(row.avance) || 0,
+          parseFloat(row.pret_aid) || 0,
+          parseFloat(row.prets_soc) || 0,
+          parseFloat(row.prets_cnss) || 0,
+          parseFloat(row.net) || 0,
+          row.regl || ''
+        ], (err) => {
+          if (err) {
+            console.error(`Erreur sur la ligne ${JSON.stringify(row)}:`, err);
+            resolve({ success: false, error: err.message });
+          } else {
+            resolve({ success: true });
+          }
+        });
+      });
+    }));
+
+    // Valider la transaction
+    await new Promise((resolve, reject) => {
+      db.query('COMMIT', (err) => {
+        if (err) reject(err);
+        else resolve();
+      });
+    });
+
+    const successCount = results.filter(r => r.success).length;
+    const errorCount = data.length - successCount;
+
+    if (errorCount > 0) {
+      console.warn(`Import partiel: ${successCount} réussites, ${errorCount} erreurs`);
+    }
+
+    res.json({ 
+      success: true,
+      message: `Import terminé pour ${table}. ${successCount} lignes insérées, ${errorCount} erreurs.`,
+      details: errorCount > 0 ? results.filter(r => !r.success).map(r => r.error) : undefined
+    });
+
+  } catch (err) {
+    // Annuler la transaction en cas d'erreur
+    await new Promise((resolve) => {
+      db.query('ROLLBACK', () => resolve());
+    });
+
+    console.error("Erreur globale:", err);
+    res.status(500).json({ 
+      success: false,
+      message: "Erreur serveur lors de l'import",
+      error: err.message 
+    });
+  }
+};
+exports.deleteAll = (req, res) => {
+  const society = req.params.society?.toLowerCase();
+  
+  const tableMap = {
+    'orient': 'Orient',
+    'cofem': 'Cofem',
+    'victory': 'Victory',
+    'aviculture': 'Aviculture'
+  };
+
+  const table = tableMap[society];
+  if (!table) {
+    return res.status(400).json({ 
+      success: false,
+      message: 'Société non reconnue' 
+    });
+  }
+
+  const sql = `DELETE FROM ${table}`;
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error('❌ Erreur lors de la suppression:', err);
+      return res.status(500).json({ success: false, message: 'Erreur lors de la suppression des données', error: err.message });
+    }
+    res.json({ success: true, message: `✅ Toutes les lignes de ${table} ont été supprimées.` });
+  });
+};
+
