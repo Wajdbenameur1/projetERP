@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import { Button, Container, Table, Alert } from 'react-bootstrap';
-import { FaTrash, FaEdit } from 'react-icons/fa'; // Icônes
+import { FaTrash, FaEdit } from 'react-icons/fa';
 import './Ajouter.css';
 
 const Info = () => {
@@ -11,13 +11,21 @@ const Info = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      navigate('/login');
+      return;
+    }
+
     fetchSocietes();
-  }, []);
+  }, [navigate]);
 
   const fetchSocietes = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/employers/get-soc');
-      
+      const response = await axios.get('http://localhost:5000/api/employers/get-soc', {
+        headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+      });
+
       if (!response.data.success) {
         throw new Error(response.data.message || 'Erreur inconnue du serveur');
       }
@@ -26,20 +34,32 @@ const Info = () => {
       setErrorMessage('');
     } catch (error) {
       console.error('Erreur lors du chargement des sociétés :', error);
-      setErrorMessage(`Erreur lors du chargement des sociétés : ${error.response?.data?.message || error.message}`);
-      setSocietes([]);
+      if (error.response?.status === 401) {
+        localStorage.removeItem('token');
+        navigate('/login');
+      } else {
+        setErrorMessage(`Erreur lors du chargement des sociétés : ${error.response?.data?.message || error.message}`);
+        setSocietes([]);
+      }
     }
   };
 
   const handleDelete = async (id) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer cette société ?')) {
       try {
-        await axios.delete(`http://localhost:5000/api/employers/delete-soc/${id}`);
-        setSocietes(prev => prev.filter(s => s.id !== id));
+        await axios.delete(`http://localhost:5000/api/employers/delete-soc/${id}`, {
+          headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
+        });
+        setSocietes((prev) => prev.filter((s) => s.id !== id));
         setErrorMessage('');
       } catch (error) {
         console.error('Erreur lors de la suppression :', error);
-        setErrorMessage(`Erreur lors de la suppression : ${error.response?.data?.message || error.message}`);
+        if (error.response?.status === 401) {
+          localStorage.removeItem('token');
+          navigate('/login');
+        } else {
+          setErrorMessage(`Erreur lors de la suppression : ${error.response?.data?.message || error.message}`);
+        }
       }
     }
   };

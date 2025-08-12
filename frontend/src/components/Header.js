@@ -1,8 +1,18 @@
-import React from 'react';
+import React, { useContext } from 'react';
 import userProfile from '../assets/images/profile/user-1.jpg';
 import { Icon } from '@iconify/react';
+import { AuthContext } from './AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 const Header = ({ title, toggleSidebar }) => {
+  const { user, logout } = useContext(AuthContext);
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
+
   return (
     <header className="app-header shadow-sm bg-white">
       <nav className="navbar navbar-expand-lg navbar-light px-4 py-2 d-flex justify-content-between align-items-center">
@@ -33,29 +43,37 @@ const Header = ({ title, toggleSidebar }) => {
               height="40"
               className="rounded-circle"
             />
+            <span className="ms-2 d-none d-lg-inline">{user?.email}</span>
           </button>
           <ul
             className="dropdown-menu dropdown-menu-end"
             aria-labelledby="profileDropdown"
           >
             <li>
-              <a className="dropdown-item" href="#">
-                <Icon icon="tabler:user" className="me-2" />
-                Profil
-              </a>
-            </li>
-            <li>
-              <a className="dropdown-item" href="#">
-                <Icon icon="tabler:settings" className="me-2" />
-                Paramètres
-              </a>
+              <div className="dropdown-item-text px-3 py-2">
+                <small>Connecté en tant que</small>
+                <div className="fw-bold">{user?.email}</div>
+              </div>
             </li>
             <li><hr className="dropdown-divider" /></li>
             <li>
-              <a className="dropdown-item" href="#">
+              <button className="dropdown-item" onClick={() => navigate('/profile')}>
+                <Icon icon="tabler:user" className="me-2" />
+                Profil
+              </button>
+            </li>
+            <li>
+              <button className="dropdown-item" onClick={() => navigate('/settings')}>
+                <Icon icon="tabler:settings" className="me-2" />
+                Paramètres
+              </button>
+            </li>
+            <li><hr className="dropdown-divider" /></li>
+            <li>
+              <button className="dropdown-item" onClick={handleLogout}>
                 <Icon icon="tabler:logout" className="me-2" />
                 Déconnexion
-              </a>
+              </button>
             </li>
           </ul>
         </div>

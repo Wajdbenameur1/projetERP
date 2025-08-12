@@ -1,5 +1,7 @@
 import React from 'react';
-import { BrowserRouter as Router, Route, Routes } from 'react-router-dom';
+import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-dom';
+import { AuthProvider } from './components/AuthContext';
+import ProtectedRoute from './components/ProtectedRoute';
 import MainLayout from './components/MainLayout';
 import Dashboard from './pages/ImportExcel';
 import ImportExcel from './pages/ImportExcel';
@@ -7,21 +9,79 @@ import DeclarationCNSS from './components/DeclarationCNSS';
 import Info from './pages/Info';
 import Ajouter from './pages/AjouterSocieté';
 import ModifierSociete from './pages/ModifierSociete';
+import BookFlip from './components/BookFlip';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 function App() {
   return (
     <Router>
-      <MainLayout>
+      <AuthProvider>
         <Routes>
-          <Route path="/" element={<Dashboard />} />
-          <Route path="/ImportExel" element={<ImportExcel />} />
-          <Route path="/declaration-cnss" element={<DeclarationCNSS />} />
-          <Route path="/info-societe" element={<Info />} />
-          <Route path="/ajouter-soc" element={<Ajouter />} />
-          <Route path="/modifier-soc/:id" element={<ModifierSociete />} />
+          <Route path="/auth" element={<BookFlip />} />
+          <Route path="/login" element={<Navigate to="/auth" />} />
+          <Route path="/register" element={<Navigate to="/auth" />} />
+          <Route
+            path="/"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <Dashboard />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ImportExel"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <ImportExcel />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/declaration-cnss"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <DeclarationCNSS />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/info-societe"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <Info />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/ajouter-soc"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <Ajouter />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/modifier-soc/:id"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <ModifierSociete />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
         </Routes>
-      </MainLayout>
+      </AuthProvider>
     </Router>
   );
 }

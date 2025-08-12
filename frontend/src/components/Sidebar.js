@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { Nav } from 'react-bootstrap';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { Icon } from '@iconify/react';
 import SimpleBar from 'simplebar';
 import 'simplebar/dist/simplebar.min.css';
 import PropTypes from 'prop-types';
 import logo from '../assets/images/orient.png';
+import { AuthContext } from './AuthContext';
+import { useContext } from 'react';
 
 // Define sections outside the component for better performance
 const sections = [
@@ -19,13 +21,26 @@ const sections = [
 
     ],
   },
-  
+  {
+    title: 'Compte',
+    icon: 'solar:settings-linear',
+    items: [
+      { icon: 'tabler:logout', label: 'Déconnexion', isLogout: true },
+    ],
+  },
   
   
 ];
 
 const Sidebar = ({ isOpen, toggleSidebar }) => {
   const [openSections, setOpenSections] = useState({});
+  const { logout } = useContext(AuthContext);
+  const navigate = useNavigate();
+
+  const handleLogout = () => {
+    logout();
+    navigate('/login');
+  };
 
   const toggleSection = (section) => {
     setOpenSections((prev) => ({
@@ -123,6 +138,15 @@ const Sidebar = ({ isOpen, toggleSidebar }) => {
                         ))}
                       </ul>
                     </>
+                  ) : item.isLogout ? (
+                    <button className="sidebar-link justify-content-between" onClick={handleLogout}>
+                      <div className="d-flex align-items-center gap-3">
+                        <span className="d-flex">
+                          <Icon icon={item.icon} className="fs-4" />
+                        </span>
+                        <span className="hide-menu">{item.label}</span>
+                      </div>
+                    </button>
                   ) : (
                     <Link to={item.href} className="sidebar-link justify-content-between">
                       <div className="d-flex align-items-center gap-3">

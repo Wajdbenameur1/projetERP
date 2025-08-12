@@ -7,58 +7,62 @@ import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import './Ajouter.css';
 
-// 🛠️ Import des images pour l'icône du marker
-import markerIcon from 'leaflet/dist/images/marker-icon.png';
-import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+// 🛠️ Importation des images pour l'icône du marqueur
+import iconeMarqueur from 'leaflet/dist/images/marker-icon.png';
+import ombreMarqueur from 'leaflet/dist/images/marker-shadow.png';
 
 // 📌 Définition de l'icône personnalisée
-const defaultIcon = L.icon({
-  iconUrl: markerIcon,
-  shadowUrl: markerShadow,
+const iconeParDefaut = L.icon({
+  iconUrl: iconeMarqueur,
+  shadowUrl: ombreMarqueur,
   iconSize: [25, 41],
   iconAnchor: [12, 41],
 });
 
-const Ajouter = () => {
-  const navigate = useNavigate();
-  const [formData, setFormData] = useState({
+const AjouterSociete = () => {
+  const naviguer = useNavigate();
+  const [donneesFormulaire, setDonneesFormulaire] = useState({
     nom: '',
     matriculeFiscal: '',
     adresse: '',
     numCnss: '',
     activite: '',
-    coordinates: { lat: 36.8065, lng: 10.1815 },
+    coordonnees: { lat: 36.8065, lng: 10.1815 },
   });
-  const [errors, setErrors] = useState({});
-  const [submitStatus, setSubmitStatus] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [addressSuggestions, setAddressSuggestions] = useState([]);
-  const [mapCenter, setMapCenter] = useState({ lat: 36.8065, lng: 10.1815 });
-  const [markerPosition, setMarkerPosition] = useState({ lat: 36.8065, lng: 10.1815 });
-  const inputRef = useRef(null);
+  const [erreurs, setErreurs] = useState({});
+  const [etatSoumission, setEtatSoumission] = useState(null);
+  const [chargement, setChargement] = useState(false);
+  const [suggestionsAdresse, setSuggestionsAdresse] = useState([]);
+  const [centreCarte, setCentreCarte] = useState({ lat: 36.8065, lng: 10.1815 });
+  const [positionMarqueur, setPositionMarqueur] = useState({ lat: 36.8065, lng: 10.1815 });
+  const referenceInput = useRef(null);
 
-  // 📌 Récupérer l'adresse à partir des coordonnées
-  const getAddressFromCoordinates = async (lat, lon) => {
+  // 📌 Récupérer l'adresse à partir des coordonnées en français
+  const obtenirAdresseDepuisCoordonnees = async (lat, lon) => {
     try {
-      const response = await axios.get("https://nominatim.openstreetmap.org/reverse", {
+      const reponse = await axios.get('https://nominatim.openstreetmap.org/reverse', {
         params: {
           lat,
           lon,
-          format: "json",
-        },
-        headers: {
-          "User-Agent": "projetERP/1.0 (your-email@example.com)",
+          format: 'json',
+          email: 'votre-email@example.com',
+          'accept-language': 'fr', // Forcer les résultats en français
         },
       });
-      return response.data.display_name || "";
-    } catch (error) {
-      console.error("Erreur lors du reverse geocoding :", error);
-      return "";
+      // Prioriser un format d'adresse clair et en français
+      const adresseDetails = reponse.data.address;
+      const adresseFormatee = adresseDetails
+        ? `${adresseDetails.road || ''}, ${adresseDetails.city || adresseDetails.town || adresseDetails.village || ''}, ${adresseDetails.country || 'Tunisie'}`
+        : reponse.data.display_name || '';
+      return adresseFormatee.trim();
+    } catch (erreur) {
+      console.error('Erreur lors du géocodage inverse :', erreur);
+      return '';
     }
   };
 
   // 📍 Me localiser
-  const handleLocate = () => {
+  const gererLocalisation = () => {
     if (!navigator.geolocation) {
       alert("La géolocalisation n'est pas prise en charge par votre navigateur.");
       return;
@@ -67,136 +71,142 @@ const Ajouter = () => {
     navigator.geolocation.getCurrentPosition(
       async (position) => {
         const { latitude, longitude } = position.coords;
-        const address = await getAddressFromCoordinates(latitude, longitude);
+        const adresse = await obtenirAdresseDepuisCoordonnees(latitude, longitude);
 
-        setMapCenter({ lat: latitude, lng: longitude });
-        setMarkerPosition({ lat: latitude, lng: longitude });
+        setCentreCarte({ lat: latitude, lng: longitude });
+        setPositionMarqueur({ lat: latitude, lng: longitude });
 
-        setFormData((prev) => ({
+        setDonneesFormulaire((prev) => ({
           ...prev,
-          coordinates: { lat: latitude, lng: longitude },
-          adresse: address,
+          coordonnees: { lat: latitude, lng: longitude },
+          adresse: adresse,
         }));
       },
-      (error) => {
-        console.error("Erreur de géolocalisation:", error);
+      (erreur) => {
+        console.error('Erreur de géolocalisation :', erreur);
         alert("Impossible d'obtenir votre position.");
       }
     );
   };
 
-  const handleChange = (e) => {
+  const gererChangement = (e) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
-    setErrors({ ...errors, [name]: '' });
+    setDonneesFormulaire({ ...donneesFormulaire, [name]: value });
+    setErreurs({ ...erreurs, [name]: '' });
   };
 
-  const fetchAddressSuggestions = async (query) => {
-    if (!query || query.length < 3) {
-      setAddressSuggestions([]);
+  const recupererSuggestionsAdresse = async (requete) => {
+    if (!requete || requete.length < 3) {
+      setSuggestionsAdresse([]);
       return;
     }
     try {
-      const response = await axios.get('https://nominatim.openstreetmap.org/search', {
+      const reponse = await axios.get('https://nominatim.openstreetmap.org/search', {
         params: {
-          q: query,
+          q: requete,
           format: 'json',
           addressdetails: 1,
           limit: 5,
           countrycodes: 'tn',
-        },
-        headers: {
-          'User-Agent': 'projetERP/1.0 (your-email@example.com)',
+          email: 'votre-email@example.com',
+          'accept-language': 'fr', // Forcer les résultats en français
         },
       });
-      setAddressSuggestions(response.data);
-    } catch (err) {
-      console.error('Erreur lors de la recherche d’adresse:', err.message);
-      setAddressSuggestions([]);
+      // Formater les suggestions pour prioriser le français
+      const suggestionsFormatees = reponse.data.map((suggestion) => ({
+        ...suggestion,
+        display_name: suggestion.address
+          ? `${suggestion.address.road || ''}, ${suggestion.address.city || suggestion.address.town || suggestion.address.village || ''}, ${suggestion.address.country || 'Tunisie'}`
+          : suggestion.display_name,
+      }));
+      setSuggestionsAdresse(suggestionsFormatees);
+    } catch (erreur) {
+      console.error('Erreur lors de la recherche d’adresse :', erreur.message);
+      setSuggestionsAdresse([]);
     }
   };
 
-  const handleAddressChange = (e) => {
-    const value = e.target.value;
-    setFormData({ ...formData, adresse: value });
-    setErrors({ ...errors, adresse: '' });
-    fetchAddressSuggestions(value);
+  const gererChangementAdresse = (e) => {
+    const valeur = e.target.value;
+    setDonneesFormulaire({ ...donneesFormulaire, adresse: valeur });
+    setErreurs({ ...erreurs, adresse: '' });
+    recupererSuggestionsAdresse(valeur);
   };
 
-  const handleSuggestionSelect = (suggestion) => {
+  const gererSelectionSuggestion = (suggestion) => {
     const { display_name, lat, lon } = suggestion;
-    const newLat = parseFloat(lat);
-    const newLng = parseFloat(lon);
-    setFormData({
-      ...formData,
+    const nouvelleLat = parseFloat(lat);
+    const nouveauLng = parseFloat(lon);
+    setDonneesFormulaire({
+      ...donneesFormulaire,
       adresse: display_name,
-      coordinates: { lat: newLat, lng: newLng },
+      coordonnees: { lat: nouvelleLat, lng: nouveauLng },
     });
-    setMapCenter({ lat: newLat, lng: newLng });
-    setMarkerPosition({ lat: newLat, lng: newLng });
-    setAddressSuggestions([]);
+    setCentreCarte({ lat: nouvelleLat, lng: nouveauLng });
+    setPositionMarqueur({ lat: nouvelleLat, lng: nouveauLng });
+    setSuggestionsAdresse([]);
   };
 
-  const validateForm = () => {
-    const newErrors = {};
-    if (!formData.nom.trim()) newErrors.nom = 'Le nom de la société est requis.';
-    if (!formData.matriculeFiscal.trim()) newErrors.matriculeFiscal = 'Le matricule fiscal est requis.';
-    if (!formData.adresse.trim()) newErrors.adresse = 'L’adresse est requise.';
-    if (!formData.numCnss.trim()) newErrors.numCnss = 'Le numéro CNSS est requis.';
-    if (!formData.activite.trim()) newErrors.activite = 'L’activité est requise.';
-    setErrors(newErrors);
-    return Object.keys(newErrors).length === 0;
+  const validerFormulaire = () => {
+    const nouvellesErreurs = {};
+    if (!donneesFormulaire.nom.trim()) nouvellesErreurs.nom = 'Le nom de la société est requis.';
+    if (!donneesFormulaire.matriculeFiscal.trim()) nouvellesErreurs.matriculeFiscal = 'Le matricule fiscal est requis.';
+    if (!donneesFormulaire.adresse.trim()) nouvellesErreurs.adresse = 'L’adresse est requise.';
+    if (!donneesFormulaire.numCnss.trim()) nouvellesErreurs.numCnss = 'Le numéro CNSS est requis.';
+    if (!donneesFormulaire.activite.trim()) nouvellesErreurs.activite = 'L’activité est requise.';
+    setErreurs(nouvellesErreurs);
+    return Object.keys(nouvellesErreurs).length === 0;
   };
 
-  const handleSubmit = async (e) => {
+  const gererSoumission = async (e) => {
     e.preventDefault();
-    if (!validateForm()) return;
+    if (!validerFormulaire()) return;
 
-    setLoading(true);
+    setChargement(true);
     try {
-      const response = await axios.post('http://localhost:5000/api/employers/add-soc', formData);
-      setSubmitStatus({ type: 'success', message: 'Société ajoutée avec succès !' });
-      setFormData({
+      const reponse = await axios.post('http://localhost:5000/api/employers/add-soc', donneesFormulaire);
+      setEtatSoumission({ type: 'success', message: 'Société ajoutée avec succès !' });
+      setDonneesFormulaire({
         nom: '',
         matriculeFiscal: '',
         adresse: '',
         numCnss: '',
         activite: '',
-        coordinates: { lat: 36.8065, lng: 10.1815 },
+        coordonnees: { lat: 36.8065, lng: 10.1815 },
       });
-      setMarkerPosition({ lat: 36.8065, lng: 10.1815 });
-      setMapCenter({ lat: 36.8065, lng: 10.1815 });
-      setAddressSuggestions([]);
-    } catch (err) {
-      console.error('Erreur lors de l’ajout de la société:', err.message, err.response);
-      setSubmitStatus({
+      setPositionMarqueur({ lat: 36.8065, lng: 10.1815 });
+      setCentreCarte({ lat: 36.8065, lng: 10.1815 });
+      setSuggestionsAdresse([]);
+    } catch (erreur) {
+      console.error('Erreur lors de l’ajout de la société :', erreur.message, erreur.response);
+      setEtatSoumission({
         type: 'danger',
-        message: `Erreur lors de l’ajout de la société: ${err.response?.data?.message || err.message}`,
+        message: `Erreur lors de l’ajout de la société : ${erreur.response?.data?.message || erreur.message}`,
       });
     } finally {
-      setLoading(false);
+      setChargement(false);
     }
   };
 
-  const MapHandler = ({ center }) => {
-    const map = useMap();
+  const GestionnaireCarte = ({ centre }) => {
+    const carte = useMap();
     useEffect(() => {
-      if (map && center) {
-        map.setView([center.lat, center.lng], 15);
+      if (carte && centre) {
+        carte.setView([centre.lat, centre.lng], 15);
       }
-    }, [map, center]);
+    }, [carte, centre]);
     return null;
   };
 
   return (
     <Container className="py-4">
       <div className="ajouter-card">
-        {submitStatus && (
-          <Alert variant={submitStatus.type} className="mt-3">
-            {submitStatus.message}
+        {etatSoumission && (
+          <Alert variant={etatSoumission.type} className="mt-3">
+            {etatSoumission.message}
           </Alert>
         )}
-        <Form onSubmit={handleSubmit}>
+        <Form onSubmit={gererSoumission}>
           <Row>
             <Col md={6}>
               <Form.Group className="mb-3" controlId="nom">
@@ -204,12 +214,12 @@ const Ajouter = () => {
                 <Form.Control
                   type="text"
                   name="nom"
-                  value={formData.nom}
-                  onChange={handleChange}
-                  isInvalid={!!errors.nom}
+                  value={donneesFormulaire.nom}
+                  onChange={gererChangement}
+                  isInvalid={!!erreurs.nom}
                   placeholder="Entrez le nom de la société"
                 />
-                <Form.Control.Feedback type="invalid">{errors.nom}</Form.Control.Feedback>
+                <Form.Control.Feedback type="invalid">{erreurs.nom}</Form.Control.Feedback>
               </Form.Group>
             </Col>
             <Col md={6}>
@@ -218,12 +228,12 @@ const Ajouter = () => {
                 <Form.Control
                   type="text"
                   name="matriculeFiscal"
-                  value={formData.matriculeFiscal}
-                  onChange={handleChange}
-                  isInvalid={!!errors.matriculeFiscal}
+                  value={donneesFormulaire.matriculeFiscal}
+                  onChange={gererChangement}
+                  isInvalid={!!erreurs.matriculeFiscal}
                   placeholder="Ex: 139341/DAM/000"
                 />
-                <Form.Control.Feedback type="invalid">{errors.matriculeFiscal}</Form.Control.Feedback>
+                <Form.Control.Feedback type="invalid">{erreurs.matriculeFiscal}</Form.Control.Feedback>
               </Form.Group>
             </Col>
           </Row>
@@ -232,23 +242,23 @@ const Ajouter = () => {
               <Form.Group className="mb-3" controlId="adresse">
                 <Form.Label>Adresse</Form.Label>
                 <Form.Control
-                  ref={inputRef}
+                  ref={referenceInput}
                   type="text"
                   name="adresse"
-                  value={formData.adresse}
-                  onChange={handleAddressChange}
-                  isInvalid={!!errors.adresse}
+                  value={donneesFormulaire.adresse}
+                  onChange={gererChangementAdresse}
+                  isInvalid={!!erreurs.adresse}
                   placeholder="Entrez l’adresse"
                 />
-                <Form.Control.Feedback type="invalid">{errors.adresse}</Form.Control.Feedback>
+                <Form.Control.Feedback type="invalid">{erreurs.adresse}</Form.Control.Feedback>
 
-                {addressSuggestions.length > 0 && (
+                {suggestionsAdresse.length > 0 && (
                   <ListGroup className="address-suggestions">
-                    {addressSuggestions.map((suggestion) => (
+                    {suggestionsAdresse.map((suggestion) => (
                       <ListGroup.Item
                         key={suggestion.place_id}
                         action
-                        onClick={() => handleSuggestionSelect(suggestion)}
+                        onClick={() => gererSelectionSuggestion(suggestion)}
                       >
                         {suggestion.display_name}
                       </ListGroup.Item>
@@ -256,42 +266,42 @@ const Ajouter = () => {
                   </ListGroup>
                 )}
 
-                <Button variant="secondary" onClick={handleLocate} className="mt-2 mb-2">
+                <Button variant="secondary" onClick={gererLocalisation} className="mt-2 mb-2">
                   📍 Me localiser
                 </Button>
 
                 <div className="map-container mt-2">
                   <MapContainer
-                    center={[mapCenter.lat, mapCenter.lng]}
+                    center={[centreCarte.lat, centreCarte.lng]}
                     zoom={13}
                     style={{ height: '200px', width: '100%' }}
                   >
                     <TileLayer
-                      url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+                      url="https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png"
+                      attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributeurs, Données © contributeurs OSM, rendu OSM France'
                     />
-                    {markerPosition && (
+                    {positionMarqueur && (
                       <Marker
-                        position={[markerPosition.lat, markerPosition.lng]}
-                        icon={defaultIcon}
+                        position={[positionMarqueur.lat, positionMarqueur.lng]}
+                        icon={iconeParDefaut}
                         draggable={true}
                         eventHandlers={{
                           dragend: async (e) => {
-                            const newPos = e.target.getLatLng();
-                            const address = await getAddressFromCoordinates(newPos.lat, newPos.lng);
+                            const nouvellePosition = e.target.getLatLng();
+                            const adresse = await obtenirAdresseDepuisCoordonnees(nouvellePosition.lat, nouvellePosition.lng);
 
-                            setMarkerPosition({ lat: newPos.lat, lng: newPos.lng });
-                            setMapCenter({ lat: newPos.lat, lng: newPos.lng });
-                            setFormData((prev) => ({
+                            setPositionMarqueur({ lat: nouvellePosition.lat, lng: nouvellePosition.lng });
+                            setCentreCarte({ lat: nouvellePosition.lat, lng: nouvellePosition.lng });
+                            setDonneesFormulaire((prev) => ({
                               ...prev,
-                              coordinates: { lat: newPos.lat, lng: newPos.lng },
-                              adresse: address,
+                              coordonnees: { lat: nouvellePosition.lat, lng: nouvellePosition.lng },
+                              adresse: adresse,
                             }));
                           },
                         }}
                       />
                     )}
-                    <MapHandler center={mapCenter} />
+                    <GestionnaireCarte centre={centreCarte} />
                   </MapContainer>
                 </div>
               </Form.Group>
@@ -302,12 +312,12 @@ const Ajouter = () => {
                 <Form.Control
                   type="text"
                   name="numCnss"
-                  value={formData.numCnss}
-                  onChange={handleChange}
-                  isInvalid={!!errors.numCnss}
+                  value={donneesFormulaire.numCnss}
+                  onChange={gererChangement}
+                  isInvalid={!!erreurs.numCnss}
                   placeholder="Ex: 123456"
                 />
-                <Form.Control.Feedback type="invalid">{errors.numCnss}</Form.Control.Feedback>
+                <Form.Control.Feedback type="invalid">{erreurs.numCnss}</Form.Control.Feedback>
               </Form.Group>
             </Col>
           </Row>
@@ -316,16 +326,16 @@ const Ajouter = () => {
             <Form.Control
               type="text"
               name="activite"
-              value={formData.activite}
-              onChange={handleChange}
-              isInvalid={!!errors.activite}
+              value={donneesFormulaire.activite}
+              onChange={gererChangement}
+              isInvalid={!!erreurs.activite}
               placeholder="Entrez l’activité de la société"
             />
-            <Form.Control.Feedback type="invalid">{errors.activite}</Form.Control.Feedback>
+            <Form.Control.Feedback type="invalid">{erreurs.activite}</Form.Control.Feedback>
           </Form.Group>
           <div className="d-flex justify-content-end gap-2">
-            <Button variant="primary" type="submit" disabled={loading}>
-              {loading ? 'Enregistrement...' : 'Ajouter'}
+            <Button variant="primary" type="submit" disabled={chargement}>
+              {chargement ? 'Enregistrement...' : 'Ajouter'}
             </Button>
           </div>
         </Form>
@@ -334,4 +344,4 @@ const Ajouter = () => {
   );
 };
 
-export default Ajouter;
+export default AjouterSociete;
