@@ -6,6 +6,7 @@ import * as XLSX from 'xlsx';
 const Journal = () => {
   const [selectedSociety, setSelectedSociety] = useState('');
   const [file, setFile] = useState(null);
+  const [affectationFile, setAffectationFile] = useState(null);
   const [alertMessage, setAlertMessage] = useState('');
   const [alertVariant, setAlertVariant] = useState('success');
   const [isLoading, setIsLoading] = useState(false);
@@ -16,12 +17,19 @@ const Journal = () => {
   const handleSocietyChange = (e) => {
     setSelectedSociety(e.target.value);
     setFile(null);
+    setAffectationFile(null);
     setAlertMessage('');
     setProgress(0);
   };
 
   const handleFileChange = (e) => {
     setFile(e.target.files[0]);
+    setAlertMessage('');
+    setProgress(0);
+  };
+
+  const handleAffectationFileChange = (e) => {
+    setAffectationFile(e.target.files[0]);
     setAlertMessage('');
     setProgress(0);
   };
@@ -70,10 +78,10 @@ const Journal = () => {
                 
                 // Normalize specific header names (handle accents if needed)
                 let normalizedHeader = header
-                  .replace('pret_aid', 'pret_aid')
-                  .replace('prêt_aid', 'pret_aid')
-                  .replace('régime', 'regime')
-                  .replace('rgime', 'regime')
+                  .replace('pret_aid', 'pret_aid') // Already handled, but robust
+                  .replace('prêt_aid', 'pret_aid') // Handle accented version
+                  .replace('régime', 'regime') // Handle accented regime
+                  .replace('rgime', 'regime') // If cleaned incorrectly
                   .replace('j/t', 'j_t')
                   .replace('j_t', 'j_t')
                   .replace('net_à_payer', 'net')
@@ -122,9 +130,96 @@ const Journal = () => {
     });
   };
 
+  const parseAffectationFile = (file) => {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      
+      reader.onload = (e) => {
+        try {
+          const workbook = XLSX.read(e.target.result, { type: 'binary' });
+          const sheetName = workbook.SheetNames[0];
+          const sheet = workbook.Sheets[sheetName];
+          
+          // Convert to array of arrays
+          const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1, blankrows: false });
+          
+          if (jsonData.length < 2) {
+            throw new Error("Le fichier d'affectation ne contient pas de données");
+          }
+
+          // Auto-detect header row: Find the first row with 'code' and 'nom et prenom' (case-insensitive)
+          const headerRowIndex = jsonData.findIndex(row => 
+            row.some(cell => cell && String(cell).trim().toLowerCase() === 'code') &&
+            row.some(cell => cell && String(cell).trim().toLowerCase().includes('nom'))
+          );
+
+          if (headerRowIndex === -1) {
+            throw new Error("En-têtes introuvables: Assurez-vous que le fichier contient les colonnes 'CODE' et 'NOM ET PRENOM'");
+          }
+
+          // Extract and normalize headers
+          const headers = jsonData[headerRowIndex].map(h => 
+            String(h).trim().toLowerCase()
+              .replace(/\s+/g, '_')
+              .replace(/[^a-z0-9_]/g, '')
+          );
+
+          // Process data rows
+          const rows = jsonData.slice(headerRowIndex + 1)
+            .filter(row => row.length > 0 && row.some(cell => cell !== undefined && cell !== null && cell !== '')) 
+            .map((row, index) => {
+              const obj = {};
+              headers.forEach((header, i) => {
+                if (header === '') return;
+                
+                let normalizedHeader = header.replace('nom_et_prenom', 'nom');
+                
+                const value = row[i];
+                obj[normalizedHeader] = value !== undefined && value !== null ? String(value) : '';
+              });
+              
+              if (!obj.code || !obj.nom) {
+                console.warn(`Ligne ${index + headerRowIndex + 2} ignorée: code ou nom manquant`, obj);
+                return null;
+              }
+              
+              return obj;
+            })
+            .filter(Boolean);
+
+          console.log("En-tête affectation détecté à la ligne:", headerRowIndex + 1);
+          console.log("En-têtes affectation normalisés:", headers);
+          console.log("Données affectation transformées:", rows.slice(0, 3));
+          
+          if (rows.length === 0) {
+            throw new Error("Aucune ligne de données valide trouvée dans le fichier d'affectation");
+          }
+          
+          resolve(rows);
+        } catch (err) {
+          console.error("Erreur de parsing du fichier d'affectation:", err);
+          reject(err);
+        }
+      };
+      
+      reader.onerror = (err) => {
+        console.error("Erreur de lecture du fichier d'affectation:", err);
+        reject(err);
+      };
+      
+      reader.readAsBinaryString(file);
+    });
+  };
+
   const handleImport = async () => {
     if (!selectedSociety || !file) {
       setAlertMessage('Veuillez sélectionner une société et un fichier Excel.');
+      setAlertVariant('danger');
+      return;
+    }
+
+    if (selectedSociety === 'orient' && !affectationFile) {
+      setAlertMessage('Veuillez sélectionner le fichier d\'affectation pour Orient.');
       setAlertVariant('danger');
       return;
     }
@@ -134,18 +229,32 @@ const Journal = () => {
     setProgress(0);
 
     try {
-      const data = await parseExcelFile(file);
+      const journalData = await parseExcelFile(file);
       setProgress(30);
       
-      if (!data || data.length === 0) {
-        throw new Error("Aucune donnée valide à importer après traitement");
+      if (!journalData || journalData.length === 0) {
+        throw new Error("Aucune donnée valide à importer après traitement du journal");
+      }
+
+      let affectationData = null;
+      if (selectedSociety === 'orient') {
+        affectationData = await parseAffectationFile(affectationFile);
+        if (!affectationData || affectationData.length === 0) {
+          throw new Error("Aucune donnée valide à importer après traitement du fichier d'affectation");
+        }
       }
 
       const token = localStorage.getItem('token'); // Retrieve JWT token
       const endpoint = `http://localhost:5000/api/employers/import/${selectedSociety}`;
       
-      console.log("Envoi des données au backend :", data.slice(0, 3));
-      const response = await axios.post(endpoint, data, {
+      console.log("Envoi des données au backend (journal) :", journalData.slice(0, 3));
+      if (affectationData) {
+        console.log("Envoi des données au backend (affectation) :", affectationData.slice(0, 3));
+      }
+
+      const postData = { journal: journalData, affectation: affectationData };
+
+      const response = await axios.post(endpoint, postData, {
         headers: {
           'Content-Type': 'application/json',
           'Authorization': `Bearer ${token}`
@@ -162,6 +271,7 @@ const Journal = () => {
       setAlertMessage(`Import réussi pour ${selectedSociety.toUpperCase()} : ${response.data.message}`);
       setAlertVariant('success');
       setFile(null);
+      setAffectationFile(null);
       
       setTimeout(() => setProgress(0), 3000);
     } catch (error) {
@@ -244,7 +354,7 @@ const Journal = () => {
 
       {selectedSociety && (
         <Form.Group className="mb-3">
-          <Form.Label>Fichier Excel pour {selectedSociety.toUpperCase()}</Form.Label>
+          <Form.Label>Fichier Excel Journal pour {selectedSociety.toUpperCase()}</Form.Label>
           <Form.Control 
             type="file" 
             accept=".xlsx, .xls" 
@@ -254,6 +364,21 @@ const Journal = () => {
           <Form.Text muted>
             Format attendu: Colonnes code, nom, régime, J/T, CP, Brut, CNSS, etc.
             <br />Téléchargez <a href="/template_journal.xlsx" download>notre modèle</a> pour être sûr du format.
+          </Form.Text>
+        </Form.Group>
+      )}
+
+      {selectedSociety === 'orient' && (
+        <Form.Group className="mb-3">
+          <Form.Label>Fichier Excel Affectation pour Orient</Form.Label>
+          <Form.Control 
+            type="file" 
+            accept=".xlsx, .xls" 
+            onChange={handleAffectationFileChange}
+            disabled={isLoading}
+          />
+          <Form.Text muted>
+            Format attendu: Colonnes CODE, NOM ET PRENOM.
           </Form.Text>
         </Form.Group>
       )}
@@ -271,7 +396,7 @@ const Journal = () => {
       <Button 
         variant="primary" 
         onClick={handleImport} 
-        disabled={!file || isLoading}
+        disabled={!file || (selectedSociety === 'orient' && !affectationFile) || isLoading}
         className="me-2"
       >
         {isLoading ? 'Import en cours...' : 'Importer'}
@@ -288,8 +413,15 @@ const Journal = () => {
 
       {file && (
         <div className="mt-3">
-          <h5>Fichier sélectionné :</h5>
+          <h5>Fichier Journal sélectionné :</h5>
           <p>{file.name} ({Math.round(file.size / 1024)} Ko)</p>
+        </div>
+      )}
+
+      {affectationFile && (
+        <div className="mt-3">
+          <h5>Fichier Affectation sélectionné :</h5>
+          <p>{affectationFile.name} ({Math.round(affectationFile.size / 1024)} Ko)</p>
         </div>
       )}
     </Container>

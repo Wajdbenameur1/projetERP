@@ -35,22 +35,85 @@ exports.importExcel = (req, res) => {
         if (err) console.error('❌ Erreur insertion :', err);
       });
     });
+    fs.unlinkSync(req.file.path); // Clean up uploaded file
     res.json({ message: '✅ Import terminé avec succès !' });
   } catch (err) {
     console.error(err);
+    fs.unlinkSync(req.file.path); // Clean up on error
     res.status(500).json({ message: '❌ Erreur lors de l\'import' });
   }
 };
 
-exports.deleteAll = (req, res) => {
-  const sql = 'DELETE FROM Employes';
-  db.query(sql, (err) => {
-    if (err) {
-      console.error(err);
-      return res.status(500).json({ message: '❌ Erreur lors de la suppression' });
+exports.deleteAll = async (req, res) => {
+  try {
+    const society = req.params.society?.toLowerCase();
+    
+    // Mapping des tables
+    const tableMap = {
+      'orient': 'Orient',
+      'cofem': 'Cofem',
+      'victory': 'Victory',
+      'aviculture': 'Aviculture'
+    };
+
+    const table = tableMap[society];
+    if (!table) {
+      console.error(`Société non reconnue: ${society}`);
+      return res.status(400).json({ 
+        success: false,
+        message: `Société non reconnue: ${society}` 
+      });
     }
-    res.json({ message: '✅ Tous les employés ont été supprimés.' });
-  });
+
+    console.log(`Tentative de suppression de toutes les lignes de la table: ${table}`);
+
+    // Verify table exists
+    const [tableExists] = await new Promise((resolve, reject) => {
+      db.query("SHOW TABLES LIKE ?", [table], (err, results) => {
+        if (err) reject(err);
+        else resolve(results);
+      });
+    });
+
+    if (!tableExists) {
+      console.error(`La table ${table} n'existe pas`);
+      return res.status(400).json({
+        success: false,
+        message: `La table ${table} n'existe pas dans la base de données`
+      });
+    }
+
+    // Execute DELETE query
+    await new Promise((resolve, reject) => {
+      db.query(`DELETE FROM ${table}`, (err, result) => {
+        if (err) reject(err);
+        else resolve(result);
+      });
+    });
+
+    if (society === 'orient') {
+      // Also delete from Affectation table for orient
+      await new Promise((resolve, reject) => {
+        db.query(`DELETE FROM Affectation`, (err, result) => {
+          if (err) reject(err);
+          else resolve(result);
+        });
+      });
+    }
+
+    console.log(`Suppression réussie pour la table ${table}`);
+    res.json({ 
+      success: true, 
+      message: `✅ Toutes les lignes de ${table} ont été supprimées.` 
+    });
+  } catch (err) {
+    console.error('❌ Erreur lors de la suppression:', err);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Erreur lors de la suppression des données', 
+      error: err.message 
+    });
+  }
 };
 
 exports.getAll = (req, res) => {
@@ -220,32 +283,34 @@ exports.verifyToken = (req, res, next) => {
   }
 };
 
-
 exports.importJournal = async (req, res) => {
   const society = req.params.society.toLowerCase();
-  const data = req.body;
+  const { journal, affectation } = req.body;
 
-  console.log("Données reçues pour", society, ":", JSON.stringify(data.slice(0, 3), null, 2));
+  console.log(`Données reçues pour ${society} (${journal.length} lignes journal) :`, JSON.stringify(journal.slice(0, 3), null, 2));
+  if (affectation) {
+    console.log(`Données affectation pour orient (${affectation.length} lignes) :`, JSON.stringify(affectation.slice(0, 3), null, 2));
+  }
 
-  // Validation des données
-  if (!data || !Array.isArray(data)) {
+  // Validation des données journal
+  if (!journal || !Array.isArray(journal)) {
     return res.status(400).json({ 
       success: false,
-      message: 'Données invalides: doit être un tableau' 
+      message: 'Données journal invalides: doit être un tableau' 
     });
   }
 
-  // Vérification des données minimales
-  const requiredFields = ['code', 'nom', 'regime', 'brut', 'net'];
-  const invalidRows = data.filter(row => 
-    !requiredFields.every(field => row[field] !== undefined && row[field] !== null)
+  // Vérification des données minimales pour journal
+  const requiredFieldsJournal = ['code', 'nom', 'regime', 'brut', 'net'];
+  const invalidRowsJournal = journal.filter(row => 
+    !requiredFieldsJournal.every(field => row[field] !== undefined && row[field] !== null)
   );
 
-  if (invalidRows.length > 0) {
+  if (invalidRowsJournal.length > 0) {
     return res.status(400).json({
       success: false,
-      message: `${invalidRows.length} lignes invalides (manque des champs obligatoires)`,
-      invalidRows: invalidRows.slice(0, 3) // Retourne les 3 premières lignes invalides
+      message: `${invalidRowsJournal.length} lignes journal invalides (manque des champs obligatoires)`,
+      invalidRows: invalidRowsJournal.slice(0, 3)
     });
   }
 
@@ -274,7 +339,7 @@ exports.importJournal = async (req, res) => {
       });
     });
 
-    // Supprimer les anciennes données
+    // Supprimer les anciennes données journal
     await new Promise((resolve, reject) => {
       db.query(`DELETE FROM ${table}`, (err) => {
         if (err) reject(err);
@@ -282,8 +347,8 @@ exports.importJournal = async (req, res) => {
       });
     });
 
-    // Insérer les nouvelles données
-    const results = await Promise.all(data.map(row => {
+    // Insérer les nouvelles données journal
+    const resultsJournal = await Promise.all(journal.map(row => {
       return new Promise((resolve) => {
         const sql = `
           INSERT INTO ${table} (
@@ -311,7 +376,7 @@ exports.importJournal = async (req, res) => {
           row.regl || ''
         ], (err) => {
           if (err) {
-            console.error(`Erreur sur la ligne ${JSON.stringify(row)}:`, err);
+            console.error(`Erreur sur la ligne journal ${JSON.stringify(row)}:`, err);
             resolve({ success: false, error: err.message });
           } else {
             resolve({ success: true });
@@ -319,6 +384,55 @@ exports.importJournal = async (req, res) => {
         });
       });
     }));
+
+    let successCountAffectation = 0;
+    let errorCountAffectation = 0;
+
+    if (society === 'orient' && affectation && Array.isArray(affectation)) {
+      // Validation affectation
+      const requiredFieldsAffectation = ['code', 'nom'];
+      const invalidRowsAffectation = affectation.filter(row => 
+        !requiredFieldsAffectation.every(field => row[field] !== undefined && row[field] !== null)
+      );
+
+      if (invalidRowsAffectation.length > 0) {
+        throw new Error(`${invalidRowsAffectation.length} lignes affectation invalides (manque des champs obligatoires)`);
+      }
+
+      // Supprimer les anciennes données affectation
+      await new Promise((resolve, reject) => {
+        db.query(`DELETE FROM Affectation`, (err) => {
+          if (err) reject(err);
+          else resolve();
+        });
+      });
+
+      // Insérer les nouvelles données affectation
+      const resultsAffectation = await Promise.all(affectation.map(row => {
+        return new Promise((resolve) => {
+          const sql = `
+            INSERT INTO Affectation (
+              code, nom
+            ) VALUES (?, ?)
+          `;
+
+          db.query(sql, [
+            row.code || '',
+            row.nom || ''
+          ], (err) => {
+            if (err) {
+              console.error(`Erreur sur la ligne affectation ${JSON.stringify(row)}:`, err);
+              resolve({ success: false, error: err.message });
+            } else {
+              resolve({ success: true });
+            }
+          });
+        });
+      }));
+
+      successCountAffectation = resultsAffectation.filter(r => r.success).length;
+      errorCountAffectation = affectation.length - successCountAffectation;
+    }
 
     // Valider la transaction
     await new Promise((resolve, reject) => {
@@ -328,17 +442,23 @@ exports.importJournal = async (req, res) => {
       });
     });
 
-    const successCount = results.filter(r => r.success).length;
-    const errorCount = data.length - successCount;
+    const successCountJournal = resultsJournal.filter(r => r.success).length;
+    const errorCountJournal = journal.length - successCountJournal;
 
-    if (errorCount > 0) {
-      console.warn(`Import partiel: ${successCount} réussites, ${errorCount} erreurs`);
+    if (errorCountJournal > 0 || errorCountAffectation > 0) {
+      console.warn(`Import partiel: Journal - ${successCountJournal} réussites, ${errorCountJournal} erreurs; Affectation - ${successCountAffectation} réussites, ${errorCountAffectation} erreurs`);
+    }
+
+    let message = `Import terminé pour ${table}. ${successCountJournal} lignes journal insérées, ${errorCountJournal} erreurs.`;
+    if (society === 'orient') {
+      message += ` Affectation: ${successCountAffectation} lignes insérées, ${errorCountAffectation} erreurs.`;
     }
 
     res.json({ 
       success: true,
-      message: `Import terminé pour ${table}. ${successCount} lignes insérées, ${errorCount} erreurs.`,
-      details: errorCount > 0 ? results.filter(r => !r.success).map(r => r.error) : undefined
+      message,
+      detailsJournal: errorCountJournal > 0 ? resultsJournal.filter(r => !r.success).map(r => r.error) : undefined,
+      detailsAffectation: errorCountAffectation > 0 ? resultsAffectation.filter(r => !r.success).map(r => r.error) : undefined
     });
 
   } catch (err) {
@@ -355,31 +475,3 @@ exports.importJournal = async (req, res) => {
     });
   }
 };
-exports.deleteAll = (req, res) => {
-  const society = req.params.society?.toLowerCase();
-  
-  const tableMap = {
-    'orient': 'Orient',
-    'cofem': 'Cofem',
-    'victory': 'Victory',
-    'aviculture': 'Aviculture'
-  };
-
-  const table = tableMap[society];
-  if (!table) {
-    return res.status(400).json({ 
-      success: false,
-      message: 'Société non reconnue' 
-    });
-  }
-
-  const sql = `DELETE FROM ${table}`;
-  db.query(sql, (err, result) => {
-    if (err) {
-      console.error('❌ Erreur lors de la suppression:', err);
-      return res.status(500).json({ success: false, message: 'Erreur lors de la suppression des données', error: err.message });
-    }
-    res.json({ success: true, message: `✅ Toutes les lignes de ${table} ont été supprimées.` });
-  });
-};
-
