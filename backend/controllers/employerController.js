@@ -6,7 +6,356 @@ const fs = require('fs');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key'; // Store in .env in production
 
-// Existing functions (unchanged)
+
+exports.getRecapOrient = (req, res) => {
+  const table = 'Orient';
+
+  // Query to get sums grouped by regime
+  const sqlRegime = `
+    SELECT regime,
+      SUM(j_t) AS j_t,
+      SUM(cp) AS cp,
+      SUM(brut) AS brut,
+      SUM(cnss) AS cnss_sal,
+      SUM(net_impos) AS net_impos,
+      SUM(irpp) AS irpp,
+      SUM(css) AS css,
+      SUM(avance) AS avance,
+      SUM(pret_aid) AS pret_aid,
+      SUM(prets_soc) AS prets_soc,
+      SUM(prets_cnss) AS prets_cnss,
+      SUM(net) AS net
+    FROM ${table}
+    GROUP BY regime
+  `;
+
+  // Query to count employees in KARAMA for per-person calculations
+  const sqlKaramaCount = `
+    SELECT COUNT(*) AS count
+    FROM ${table}
+    WHERE regime = 'KARAMA'
+  `;
+
+  // Query for SIVP personnel
+  const sqlSIVP = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime = 'SIVP'
+  `;
+
+  // Query for KARAMA personnel
+  const sqlKARAMA = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime = 'KARAMA'
+  `;
+
+  // Query for REG 5 ANS personnel
+  const sqlReg5Ans = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime = 'REG5ANS'
+  `;
+
+  // Query for CADREM personnel
+  const sqlCadrem = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime = 'cadrem'
+  `;
+
+  // Query for PDG personnel
+  const sqlPDG = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime = 'PDG'
+  `;
+
+  // Query for affectation sum
+  const sqlAffect = `
+    SELECT
+      SUM(j_t) AS j_t,
+      SUM(cp) AS cp,
+      SUM(brut) AS brut,
+      SUM(cnss) AS cnss_sal,
+      SUM(net_impos) AS net_impos,
+      SUM(irpp) AS irpp,
+      SUM(css) AS css,
+      SUM(avance) AS avance,
+      SUM(pret_aid) AS pret_aid,
+      SUM(prets_soc) AS prets_soc,
+      SUM(prets_cnss) AS prets_cnss,
+      SUM(net) AS net
+    FROM ${table}
+    WHERE code IN (SELECT code FROM Affectation)
+  `;
+
+  // Query for CADREM sum in database
+  const sqlCadremTotal = `
+    SELECT 
+      SUM(j_t) AS j_t,
+      SUM(cp) AS cp,
+      SUM(brut) AS brut,
+      SUM(cnss) AS cnss_sal,
+      SUM(net_impos) AS net_impos,
+      SUM(irpp) AS irpp,
+      SUM(css) AS css,
+      SUM(avance) AS avance,
+      SUM(pret_aid) AS pret_aid,
+      SUM(prets_soc) AS prets_soc,
+      SUM(prets_cnss) AS prets_cnss,
+      SUM(net) AS net
+    FROM ${table}
+    WHERE regime = 'cadrem'
+  `;
+
+  db.query(sqlRegime, (err, regimeResults) => {
+    if (err) {
+      console.error('❌ Erreur lors de la récupération du récap par régime:', err);
+      return res.status(500).json({ success: false, message: 'Erreur lors de la récupération du récap' });
+    }
+
+    const recap = {};
+    const expectedCategories = ['KARAMA', 'REG5ANS', 'CADREM', 'PDG'];
+    const defaultValues = {
+      j_t: 0,
+      cp: 0,
+      brut: 0,
+      cnss_sal: 0,
+      net_impos: 0,
+      irpp: 0,
+      css: 0,
+      avance: 0,
+      pret_aid: 0,
+      prets_soc: 0,
+      prets_cnss: 0,
+      net: 0,
+      salaire_net: 0,
+      net_a_payer: 0,
+      cnss_pat: 0,
+      at: 0,
+      total_declaration: 0,
+      tfp: 0,
+      foprolos: 0,
+      remb_karama: 0,
+      med_travail: 0,
+      masse_salariale: 0,
+      avance_pfa: 0,
+      virement: 0,
+      espece: 0,
+      stc: 0
+    };
+
+    expectedCategories.forEach(cat => {
+      recap[cat] = { ...defaultValues, regime: cat };
+    });
+
+    regimeResults.forEach((row) => {
+      const cat = row.regime || 'AUTRE';
+      recap[cat] = { ...defaultValues, ...row };
+    });
+
+    db.query(sqlKaramaCount, (err, karamaCountResult) => {
+      if (err) {
+        console.error('❌ Erreur lors de la récupération du compte KARAMA:', err);
+        return res.status(500).json({ success: false, message: 'Erreur lors de la récupération du compte KARAMA' });
+      }
+
+      const karamaCount = karamaCountResult[0].count || 0;
+
+      if (karamaCount > 0) {
+        recap.KARAMA.cnss_sal = parseFloat((recap.KARAMA.brut * 0.005).toFixed(3));
+        recap.KARAMA.net_impos = parseFloat((200 * karamaCount).toFixed(3));
+        recap.KARAMA.salaire_net = parseFloat((recap.KARAMA.brut - recap.KARAMA.cnss_sal).toFixed(3));
+        recap.KARAMA.net_a_payer = parseFloat((recap.KARAMA.salaire_net - recap.KARAMA.avance - recap.KARAMA.pret_aid - recap.KARAMA.prets_soc - recap.KARAMA.prets_cnss + (recap.KARAMA.avance_pfa || 0)).toFixed(3));
+      }
+
+      db.query(sqlAffect, (err, affectResults) => {
+        if (err) {
+          console.error('❌ Erreur lors de la récupération de l\'affectation:', err);
+          return res.status(500).json({ success: false, message: 'Erreur lors de la récupération de l\'affectation' });
+        }
+
+        const affect = affectResults[0] || { ...defaultValues };
+        
+
+        affect.cnss_sal = parseFloat((affect.brut * 0.0968).toFixed(3));
+        affect.net_impos = parseFloat((affect.brut - affect.cnss_sal).toFixed(3));
+        affect.salaire_net = parseFloat((affect.net_impos - affect.irpp - affect.css).toFixed(3));
+        affect.net_a_payer = parseFloat((affect.salaire_net - affect.avance - affect.pret_aid - affect.prets_soc - affect.prets_cnss + (affect.avance_pfa || 0)).toFixed(3));
+        recap.AFFECTATION = affect;
+
+        
+
+        db.query(sqlCadremTotal, (err, cadremTotalResults) => {
+          if (err) {
+            console.error('❌ Erreur lors de la récupération du total CADREM:', err);
+            return res.status(500).json({ success: false, message: 'Erreur lors de la récupération du total CADREM' });
+          }
+
+          const cadremTotal = cadremTotalResults[0] || { ...defaultValues };
+          const fieldsToAdjust = ['j_t', 'cp', 'brut', 'cnss_sal', 'net_impos', 'irpp', 'css', 'avance', 'pret_aid', 'prets_soc', 'prets_cnss', 'net'];
+          
+          // Partie cruciale pour CADREM: soustraction de l'affectation avant ajustement KARAMA
+          fieldsToAdjust.forEach(field => {
+            recap.CADREM[field] = parseFloat((parseFloat(cadremTotal[field] || 0) - parseFloat(recap.AFFECTATION[field] || 0)).toFixed(3));
+          });
+
+          if (karamaCount > 0 && recap.KARAMA.brut >= 600 * karamaCount) {
+          const excess = parseFloat((recap.KARAMA.brut - 600 * karamaCount).toFixed(3));
+          recap.KARAMA.brut = parseFloat((600 * karamaCount).toFixed(3));
+          recap.AFFECTATION.brut = parseFloat((parseFloat(recap.AFFECTATION.brut) + excess).toFixed(3));
+
+          recap.KARAMA.cnss_sal = parseFloat((recap.KARAMA.brut * 0.005).toFixed(3));
+          recap.KARAMA.salaire_net = parseFloat((recap.KARAMA.brut - recap.KARAMA.cnss_sal - recap.KARAMA.irpp - recap.KARAMA.css).toFixed(3));
+          recap.KARAMA.net_a_payer = parseFloat((recap.KARAMA.salaire_net - recap.KARAMA.avance - recap.KARAMA.pret_aid - recap.KARAMA.prets_soc - recap.KARAMA.prets_cnss + (recap.KARAMA.avance_pfa || 0)).toFixed(3));
+
+          recap.AFFECTATION.cnss_sal = parseFloat((recap.AFFECTATION.brut * 0.0968).toFixed(3));
+          recap.AFFECTATION.net_impos = parseFloat((recap.AFFECTATION.brut - affect.cnss_sal).toFixed(3));
+          recap.AFFECTATION.salaire_net = parseFloat((recap.AFFECTATION.net_impos - recap.AFFECTATION.irpp - recap.AFFECTATION.css).toFixed(3));
+          recap.AFFECTATION.net_a_payer = parseFloat((recap.AFFECTATION.salaire_net - recap.AFFECTATION.avance - recap.AFFECTATION.pret_aid - recap.AFFECTATION.prets_soc - recap.AFFECTATION.prets_cnss + (recap.AFFECTATION.avance_pfa || 0)).toFixed(3));
+        }
+
+          // Calculs basés sur le brut CADREM ajusté
+          recap.CADREM.cnss_sal = parseFloat((recap.CADREM.brut * 0.0968).toFixed(3));
+          recap.CADREM.net_impos = parseFloat((recap.CADREM.brut - recap.CADREM.cnss_sal).toFixed(3));
+          recap.CADREM.salaire_net = parseFloat((recap.CADREM.net_impos - recap.CADREM.irpp - recap.CADREM.css).toFixed(3));
+          recap.CADREM.net_a_payer = parseFloat((recap.CADREM.salaire_net - recap.CADREM.avance - recap.CADREM.pret_aid - recap.CADREM.prets_soc - recap.CADREM.prets_cnss + (recap.CADREM.avance_pfa || 0)).toFixed(3));
+
+          if (recap.PDG.brut > 0) {
+            recap.PDG.cnss_sal = 0;
+            recap.PDG.net_impos = parseFloat((recap.PDG.brut - recap.PDG.cnss_sal).toFixed(3));
+            recap.PDG.salaire_net = parseFloat((recap.PDG.net_impos - recap.PDG.irpp - recap.PDG.cnss_sal-recap.PDG.css).toFixed(3));
+            recap.PDG.net_a_payer = parseFloat((recap.PDG.salaire_net - recap.PDG.avance - recap.PDG.pret_aid - recap.PDG.prets_soc - recap.PDG.prets_cnss + (recap.PDG.avance_pfa || 0)).toFixed(3));
+          }
+
+          recap.AFFECTATION.irpp = parseFloat((parseFloat(recap.AFFECTATION.irpp || 0) + parseFloat(recap.KARAMA.irpp || 0)).toFixed(3));
+          recap.AFFECTATION.css = parseFloat((parseFloat(recap.AFFECTATION.css || 0) + parseFloat(recap.KARAMA.css || 0)).toFixed(3));
+          recap.AFFECTATION.avance = parseFloat((parseFloat(recap.AFFECTATION.avance || 0) + parseFloat(recap.KARAMA.avance || 0)).toFixed(3));
+          recap.KARAMA.irpp = 0;
+          recap.KARAMA.css = 0;
+          recap.KARAMA.avance = 0;
+
+          recap.KARAMA.salaire_net = parseFloat((recap.KARAMA.brut - recap.KARAMA.cnss_sal - recap.KARAMA.irpp - recap.KARAMA.css).toFixed(3));
+          recap.KARAMA.net_a_payer = parseFloat((recap.KARAMA.salaire_net - recap.KARAMA.avance - recap.KARAMA.pret_aid - recap.KARAMA.prets_soc - recap.KARAMA.prets_cnss + (recap.KARAMA.avance_pfa || 0)).toFixed(3));
+
+          recap.AFFECTATION.salaire_net = parseFloat((recap.AFFECTATION.net_impos - recap.AFFECTATION.irpp - recap.AFFECTATION.css).toFixed(3));
+          recap.AFFECTATION.net_a_payer = parseFloat((recap.AFFECTATION.salaire_net - recap.AFFECTATION.avance - recap.AFFECTATION.pret_aid - recap.AFFECTATION.prets_soc - recap.AFFECTATION.prets_cnss + (recap.AFFECTATION.avance_pfa || 0)).toFixed(3));
+          recap.SIVP.salaire_net = parseFloat((recap.SIVP.brut - recap.SIVP.cnss_sal - recap.SIVP.irpp - recap.SIVP.css).toFixed(3));
+          recap.SIVP.net_a_payer = parseFloat((recap.SIVP.salaire_net - recap.SIVP.avance - recap.SIVP.pret_aid - recap.SIVP.prets_soc - recap.SIVP.prets_cnss + (recap.SIVP.avance_pfa || 0)).toFixed(3));
+
+          const total = { ...defaultValues };
+          for (const cat in recap) {
+            if (cat === 'TOTAL') continue;
+            for (const key in defaultValues) {
+              if (key !== 'salaire_net' && key !== 'net_a_payer' && key !== 'cnss_pat' && key !== 'at' && key !== 'total_declaration' && key !== 'tfp' && key !== 'foprolos' && key !== 'remb_karama' && key !== 'med_travail' && key !== 'masse_salariale') {
+                total[key] += parseFloat(recap[cat][key]) || 0;
+              }
+            }
+            total.salaire_net += parseFloat(recap[cat].salaire_net) || 0;
+            total.net_a_payer += parseFloat(recap[cat].net_a_payer) || 0;
+          }
+          recap.TOTAL = total;
+
+          for (const cat in recap) {
+            const brut = parseFloat(recap[cat].brut) || 0;
+            if (cat === 'KARAMA') {
+              recap[cat].cnss_pat = parseFloat((brut * 0.01).toFixed(3));
+              recap[cat].at = parseFloat((brut * 0.013).toFixed(3));
+              recap[cat].remb_karama = 0;
+              recap[cat].med_travail = 0;
+            } else if (cat === 'REG5ANS') {
+              recap[cat].cnss_pat = parseFloat((brut * 0.005).toFixed(3));
+              recap[cat].at = parseFloat((brut * 0.024).toFixed(3));
+              recap[cat].remb_karama = 0;
+              recap[cat].med_travail = parseFloat((brut * 0.005).toFixed(3));
+            } else if (cat === 'CADREM') {
+              recap[cat].cnss_pat = parseFloat((brut * 0.11446).toFixed(3));
+              recap[cat].at = parseFloat((brut * 0.013).toFixed(3));
+              recap[cat].remb_karama = 0;
+              recap[cat].med_travail = parseFloat((brut * 0.005).toFixed(3));
+            } else if (cat === 'PDG') {
+              recap[cat].cnss_pat = 0;
+              recap[cat].at = 0;
+              recap[cat].remb_karama = 0;
+              recap[cat].med_travail = 0;
+            } else if (cat === 'AFFECTATION') {
+              recap[cat].cnss_pat = parseFloat((brut * 0.1707).toFixed(3));
+              recap[cat].at = parseFloat((brut * 0.013).toFixed(3));
+              recap[cat].remb_karama = 0;
+              recap[cat].med_travail = parseFloat((brut * 0.005).toFixed(3));
+            } else if (cat === 'TOTAL') {
+              recap[cat].cnss_pat = parseFloat((brut * 0.01).toFixed(3));
+              recap[cat].at = parseFloat((brut * 0.013).toFixed(3));
+              recap[cat].remb_karama = 3.655;
+              recap[cat].med_travail = 1452.826;
+            }
+
+            recap[cat].total_declaration = parseFloat((parseFloat(recap[cat].cnss_sal || 0) + parseFloat(recap[cat].cnss_pat || 0) + parseFloat(recap[cat].at || 0)).toFixed(3));
+            recap[cat].tfp = (cat === 'TOTAL') ? parseFloat((brut * 0.01).toFixed(3)) : 0;
+            recap[cat].foprolos = recap[cat].tfp;
+            recap[cat].masse_salariale = parseFloat((brut + parseFloat(recap[cat].cnss_pat || 0) + parseFloat(recap[cat].at || 0) + parseFloat(recap[cat].tfp || 0) + parseFloat(recap[cat].foprolos || 0) + parseFloat(recap[cat].med_travail || 0)).toFixed(3));
+            if (cat === 'TOTAL') {
+              recap[cat].masse_salariale = parseFloat((recap[cat].masse_salariale + recap[cat].med_travail).toFixed(3));
+            }
+          }
+
+          db.query(sqlPDG, (err, pdgResults) => {
+            if (err) {
+              console.error('❌ Erreur lors de la récupération des personnels PDG:', err);
+              return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des personnels PDG' });
+            }
+
+            db.query(sqlSIVP, (err, sivpResults) => {
+              if (err) {
+                console.error('❌ Erreur lors de la récupération des personnels SIVP:', err);
+                return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des personnels SIVP' });
+              }
+
+              db.query(sqlKARAMA, (err, karamaResults) => {
+                if (err) {
+                  console.error('❌ Erreur lors de la récupération des personnels KARAMA:', err);
+                  return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des personnels KARAMA' });
+                }
+
+                db.query(sqlReg5Ans, (err, reg5AnsResults) => {
+                  if (err) {
+                    console.error('❌ Erreur lors de la récupération des personnels REG 5 ANS:', err);
+                    return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des personnels REG 5 ANS' });
+                  }
+
+                  db.query(sqlCadrem, (err, cadremResults) => {
+                    if (err) {
+                      console.error('❌ Erreur lors de la récupération des personnels cadrem:', err);
+                      return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des personnels cadrem' });
+                    }
+
+                    res.json({
+                      success: true,
+                      data: {
+                        recap,
+                        personnel: {
+                          SIVP: sivpResults,
+                          KARAMA: karamaResults,
+                          REG5ANS: reg5AnsResults,
+                          CADREM: cadremResults,
+                          PDG: pdgResults
+                        }
+                      }
+                    });
+                  });
+                });
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+};
+
+// ... (les autres fonctions exports restent inchangées)
+
 exports.importExcel = (req, res) => {
   if (!req.file) {
     return res.status(400).json({ message: 'Aucun fichier envoyé.' });
@@ -237,7 +586,6 @@ exports.updateSociete = (req, res) => {
   });
 };
 
-// New login function
 exports.login = async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) {
@@ -267,7 +615,6 @@ exports.login = async (req, res) => {
   }
 };
 
-// Middleware to verify JWT
 exports.verifyToken = (req, res, next) => {
   const token = req.headers['authorization']?.split(' ')[1];
   if (!token) {
@@ -355,7 +702,8 @@ exports.importJournal = async (req, res) => {
             code, nom, regime, j_t, cp, brut, 
             cnss, net_impos, irpp, css, avance, 
             pret_aid, prets_soc, prets_cnss, net, regl
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`;
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        `;
 
         db.query(sql, [
           row.code || '',

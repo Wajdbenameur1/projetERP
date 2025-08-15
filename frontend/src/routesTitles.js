@@ -5,6 +5,7 @@ export const routeTitles = {
   '/declaration-cnss':'Declaration CNSS',
   '/ajouter-soc':'Ajouter societé',
   '/modifier-soc':'Modifier societé',
-  '/journal':'Journal'
+  '/journal':'Journal',
+  '/orient':'Orient'
   // Ajoute toutes tes routes ici !
 };

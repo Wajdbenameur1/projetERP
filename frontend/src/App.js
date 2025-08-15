@@ -7,6 +7,7 @@ import Dashboard from './pages/ImportExcel';
 import ImportExcel from './pages/ImportExcel';
 import DeclarationCNSS from './components/DeclarationCNSS';
 import Info from './pages/Info';
+import Orient from './pages/Orient';
 import Journal from './pages/Journal';
 import Ajouter from './pages/AjouterSocieté';
 import ModifierSociete from './pages/ModifierSociete';
@@ -87,6 +88,16 @@ function App() {
               <ProtectedRoute>
                 <MainLayout>
                   <Journal />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/orient"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <Orient />
                 </MainLayout>
               </ProtectedRoute>
             }

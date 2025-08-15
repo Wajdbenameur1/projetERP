@@ -18,7 +18,15 @@ const sections = [
       { icon: 'tabler:home', label: 'Gestion Employées', href: '/' },
       { icon: 'tabler:chart-donut-3', label: 'Declaration CNSS', href: '/declaration-cnss' }, // Updated href
       { icon: 'tabler:chart-donut-3', label: 'Information Societé', href: '/info-societe' },
-      { icon: 'tabler:chart-donut-3', label: 'Journal', href: '/journal' }, // Updated href
+      { icon: 'tabler:chart-donut-3', label: 'Journal', href: '/journal' }, 
+      { icon: 'tabler:chart-donut-3', label: 'ORIENT', href: '/orient' },
+      { icon: 'tabler:chart-donut-3', label: 'COFEM', href: '/cofem' }, 
+      { icon: 'tabler:chart-donut-3', label: 'VICTORY', href: '/victory' }, 
+      { icon: 'tabler:chart-donut-3', label: 'AVICULTURE', href: '/aviculture' }, 
+
+
+ 
+
 
 
     ],
