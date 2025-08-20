@@ -14,6 +14,7 @@ import Ajouter from './pages/AjouterSocieté';
 import ModifierSociete from './pages/ModifierSociete';
 import BookFlip from './components/BookFlip';
 import 'bootstrap/dist/css/bootstrap.min.css';
+import Victory from './pages/Victory';
 
 function App() {
   return (
@@ -113,6 +114,17 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/victory"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <Victory />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
           
         </Routes>
         

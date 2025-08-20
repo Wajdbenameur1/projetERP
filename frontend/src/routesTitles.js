@@ -7,6 +7,7 @@ export const routeTitles = {
   '/modifier-soc':'Modifier societé',
   '/journal':'Journal',
   '/orient':'Orient',
-  '/cofem':'COFEM'
+  '/cofem':'COFEM',
+  '/victory':'Victory'
   // Ajoute toutes tes routes ici !
 };
