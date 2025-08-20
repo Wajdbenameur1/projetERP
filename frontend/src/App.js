@@ -7,6 +7,7 @@ import Dashboard from './pages/ImportExcel';
 import ImportExcel from './pages/ImportExcel';
 import DeclarationCNSS from './components/DeclarationCNSS';
 import Info from './pages/Info';
+import Cofem from './pages/Cofem';
 import Orient from './pages/Orient';
 import Journal from './pages/Journal';
 import Ajouter from './pages/AjouterSocieté';
@@ -93,6 +94,16 @@ function App() {
             }
           />
           <Route
+            path="/cofem"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <Cofem />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
             path="/orient"
             element={
               <ProtectedRoute>
@@ -102,6 +113,7 @@ function App() {
               </ProtectedRoute>
             }
           />
+          
         </Routes>
         
         

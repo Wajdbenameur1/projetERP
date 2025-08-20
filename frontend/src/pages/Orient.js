@@ -1,4 +1,4 @@
-// Modified Orient.js
+
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
@@ -106,7 +106,195 @@ const Orient = () => {
       }
     };
 
-    // ... (rest of the Excel generation code remains the same)
+    const workbook = new ExcelJS.Workbook();
+    const worksheet = workbook.addWorksheet('Récapitulatif Paie');
+
+    // Titre principal centré
+    worksheet.addRow(['Récapitulatif Paie Orient - Juin 2025']);
+    worksheet.mergeCells(`A1:${String.fromCharCode(65 + allCategories.length)}1`);
+    worksheet.getCell('A1').font = { bold: true, size: 16 };
+    worksheet.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
+    worksheet.addRow([]); // Espace
+
+    // En-têtes du tableau principal
+    const headerRow = worksheet.addRow(['Description', ...categories, 'AFFECTATION', 'TOTAL']);
+    headerRow.font = { bold: true };
+    headerRow.alignment = { horizontal: 'center', vertical: 'middle' };
+    headerRow.eachCell(cell => {
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    });
+
+    // Lignes de données
+    fields.forEach((field, index) => {
+      const rowData = [field.label];
+      allCategories.forEach(cat => {
+        const value = getValue(cat, field.key);
+        rowData.push(field.isNumeric ? value : value || '');
+      });
+      const row = worksheet.addRow(rowData);
+      row.getCell(1).alignment = { horizontal: 'left', vertical: 'middle' };
+      for (let i = 2; i <= row.cellCount; i++) {
+        const cell = row.getCell(i);
+        cell.alignment = { horizontal: 'right', vertical: 'middle' };
+        if (field.isNumeric) {
+          cell.numFmt = '0.000';
+        }
+        cell.border = {
+          top: { style: 'thin' },
+          left: { style: 'thin' },
+          bottom: { style: 'thin' },
+          right: { style: 'thin' }
+        };
+      }
+      // Fond alterné pour simuler "striped"
+      if (index % 2 === 0) {
+        row.eachCell(cell => {
+          cell.fill = {
+            type: 'pattern',
+            pattern: 'solid',
+            fgColor: { argb: 'FFEFEFEF' } // Gris clair
+          };
+        });
+      }
+    });
+
+    // Colonne TOTAL en gras
+    const totalColIndex = allCategories.length + 1;
+    worksheet.getColumn(totalColIndex).eachCell({ includeEmpty: true }, cell => {
+      cell.font = { bold: true };
+    });
+
+    // Ajustement automatique des largeurs de colonnes
+    worksheet.columns.forEach(column => {
+      let maxLength = 0;
+      column.eachCell({ includeEmpty: true }, cell => {
+        const length = cell.value ? cell.value.toString().length : 10;
+        if (length > maxLength) maxLength = length;
+      });
+      column.width = maxLength < 10 ? 10 : maxLength + 2;
+    });
+
+    // Espace après le tableau principal
+    worksheet.addRow([]);
+    worksheet.addRow([]);
+
+    // Tableau Personnel SIVP
+    const sivpTitleRow = worksheet.addRow(['Liste Personnel SIVP']);
+    sivpTitleRow.getCell(1).font = { bold: true, size: 12 };
+    worksheet.mergeCells(`A${sivpTitleRow.number}:B${sivpTitleRow.number}`);
+    sivpTitleRow.getCell(1).alignment = { horizontal: 'left' };
+
+    const sivpHeader = worksheet.addRow(['Code', 'Nom']);
+    sivpHeader.font = { bold: true };
+    sivpHeader.alignment = { horizontal: 'center' };
+    sivpHeader.eachCell(cell => {
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    });
+
+    if (personnel.SIVP.length > 0) {
+      personnel.SIVP.forEach((person, index) => {
+        const row = worksheet.addRow([person.code, person.name]);
+        row.eachCell(cell => {
+          cell.border = {
+            top: { style: 'thin' },
+            left: { style: 'thin' },
+            bottom: { style: 'thin' },
+            right: { style: 'thin' }
+          };
+          cell.alignment = { horizontal: 'left' };
+        });
+        if (index % 2 === 0) {
+          row.eachCell(cell => {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FFEFEFEF' }
+            };
+          });
+        }
+      });
+    } else {
+      const row = worksheet.addRow(['Aucun personnel SIVP']);
+      worksheet.mergeCells(`A${row.number}:B${row.number}`);
+      row.getCell(1).alignment = { horizontal: 'center' };
+      row.getCell(1).border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    }
+
+    // Espace
+    worksheet.addRow([]);
+    worksheet.addRow([]);
+
+    // Tableau Personnel KARAMA
+    const karamaTitleRow = worksheet.addRow(['Liste Personnel KARAMA']);
+    karamaTitleRow.getCell(1).font = { bold: true, size: 12 };
+    worksheet.mergeCells(`A${karamaTitleRow.number}:B${karamaTitleRow.number}`);
+    karamaTitleRow.getCell(1).alignment = { horizontal: 'left' };
+
+    const karamaHeader = worksheet.addRow(['Code', 'Nom']);
+    karamaHeader.font = { bold: true };
+    karamaHeader.alignment = { horizontal: 'center' };
+    karamaHeader.eachCell(cell => {
+      cell.border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    });
+
+    if (personnel.KARAMA.length > 0) {
+      personnel.KARAMA.forEach((person, index) => {
+        const row = worksheet.addRow([person.code, person.name]);
+        row.eachCell(cell => {
+          cell.border = {
+            top: { style: 'thin' },
+            left: { style: 'thin' },
+            bottom: { style: 'thin' },
+            right: { style: 'thin' }
+          };
+          cell.alignment = { horizontal: 'left' };
+        });
+        if (index % 2 === 0) {
+          row.eachCell(cell => {
+            cell.fill = {
+              type: 'pattern',
+              pattern: 'solid',
+              fgColor: { argb: 'FFEFEFEF' }
+            };
+          });
+        }
+      });
+    } else {
+      const row = worksheet.addRow(['Aucun personnel KARAMA']);
+      worksheet.mergeCells(`A${row.number}:B${row.number}`);
+      row.getCell(1).alignment = { horizontal: 'center' };
+      row.getCell(1).border = {
+        top: { style: 'thin' },
+        left: { style: 'thin' },
+        bottom: { style: 'thin' },
+        right: { style: 'thin' }
+      };
+    }
+
+    // Génération et téléchargement du fichier
+    const buffer = await workbook.xlsx.writeBuffer();
+    const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    saveAs(blob, 'Recapitulatif_Paie_Orient_Juin_2025.xlsx');
   };
 
   const handleTotalChange = (key, value) => {
@@ -282,7 +470,6 @@ const Orient = () => {
         </tbody>
       </Table>
 
-      {/* Personnel tables remain the same */}
       <div className="mt-4">
         <h4>Liste Personnel SIVP</h4>
         <Table striped bordered hover responsive>

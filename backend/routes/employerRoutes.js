@@ -22,7 +22,7 @@ router.put('/update-soc/:id', employerController.updateSociete);
 router.post('/import/:society', importLimiter,employerController.importJournal);
 router.delete('/delete-all/:society', importLimiter, employerController.deleteAll);
 router.get('/recap', employerController.getRecapOrient);
-
+router.get('/cofem', employerController.getRecapCofem);
 
 
 module.exports = router;
