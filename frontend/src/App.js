@@ -15,6 +15,7 @@ import ModifierSociete from './pages/ModifierSociete';
 import BookFlip from './components/BookFlip';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import Victory from './pages/Victory';
+import Aviculture from './pages/Aviculture';
 
 function App() {
   return (
@@ -124,6 +125,17 @@ function App() {
               </ProtectedRoute>
             }
           />
+          <Route
+            path="/aviculture"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <Aviculture />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+
 
           
         </Routes>

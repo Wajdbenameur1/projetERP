@@ -8,6 +8,7 @@ export const routeTitles = {
   '/journal':'Journal',
   '/orient':'Orient',
   '/cofem':'COFEM',
-  '/victory':'Victory'
+  '/victory':'Victory',
+  '/aviculture':'Aviculture'
   // Ajoute toutes tes routes ici !
 };

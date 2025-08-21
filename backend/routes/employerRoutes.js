@@ -24,5 +24,5 @@ router.delete('/delete-all/:society', importLimiter, employerController.deleteAl
 router.get('/recap', employerController.getRecapOrient);
 router.get('/cofem', employerController.getRecapCofem);
 router.get('/victory', employerController.getRecapVictory);
-
+router.get('/aviculture', employerController.getRecapAviculture);
 module.exports = router;

@@ -5,6 +5,240 @@ const bcrypt = require('bcrypt');
 const fs = require('fs');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key'; // Store in .env in production
+exports.getRecapAviculture = (req, res) => {
+  const table = 'Aviculture';
+
+  // Query to get sums grouped by regime
+  const sqlRegime = `
+    SELECT regime,
+      SUM(j_t) AS j_t,
+      SUM(cp) AS cp,
+      SUM(brut) AS brut,
+      SUM(cnss) AS cnss_sal,
+      SUM(net_impos) AS net_impos,
+      SUM(irpp) AS irpp,
+      SUM(css) AS css,
+      SUM(avance) AS avance,
+      SUM(pret_aid) AS pret_aid,
+      SUM(prets_soc) AS prets_soc,
+      SUM(prets_cnss) AS prets_cnss,
+      SUM(net) AS net
+    FROM ${table}
+    GROUP BY regime
+  `;
+
+  const sqlKaramaCount = `
+    SELECT COUNT(*) AS count
+    FROM ${table}
+    WHERE regime = 'KARAMA'
+  `;
+
+  const sqlSIVP = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime = 'SIVP'
+  `;
+
+  const sqlKARAMA = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime = 'KARAMA'
+  `;
+
+  const sqlGerant = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime = 'PDG'
+  `;
+
+  const sqlAutre = `
+    SELECT code, nom AS name
+    FROM ${table}
+    WHERE regime NOT IN ('SIVP', 'KARAMA', 'PDG')
+  `;
+
+  db.query(sqlRegime, (err, regimeResults) => {
+    if (err) {
+      console.error('❌ Erreur lors de la récupération du récap par régime:', err);
+      return res.status(500).json({ success: false, message: 'Erreur lors de la récupération du récap' });
+    }
+
+    const recap = {};
+    const expectedCategories = ['SIVP', 'PDG', 'KARAMA', 'AUTRE'];
+    const defaultValues = {
+      j_t: 0,
+      cp: 0,
+      brut: 0,
+      cnss_sal: 0,
+      net_impos: 0,
+      irpp: 0,
+      css: 0,
+      avance: 0,
+      pret_aid: 0,
+      prets_soc: 0,
+      prets_cnss: 0,
+      net: 0,
+      salaire_net: 0,
+      net_a_payer: 0,
+      cnss_pat: 0,
+      at: 0,
+      total_declaration: 0,
+      tfp: 0,
+      foprolos: 0,
+      remb_karama: 0,
+      med_travail: 0,
+      masse_salariale: 0,
+      avance_pfa: 0
+    };
+
+    expectedCategories.forEach(cat => {
+      recap[cat] = { ...defaultValues, regime: cat };
+    });
+
+    regimeResults.forEach((row) => {
+      let cat = row.regime || 'AUTRE';
+      if (!expectedCategories.includes(cat)) {
+        cat = 'AUTRE';
+      }
+      if (!recap[cat]) {
+        recap[cat] = { ...defaultValues, regime: cat };
+      }
+      recap[cat].j_t += parseFloat(row.j_t || 0);
+      recap[cat].cp += parseFloat(row.cp || 0);
+      recap[cat].brut += parseFloat(row.brut || 0);
+      recap[cat].cnss_sal += parseFloat(row.cnss_sal || 0);
+      recap[cat].net_impos += parseFloat(row.net_impos || 0);
+      recap[cat].irpp += parseFloat(row.irpp || 0);
+      recap[cat].css += parseFloat(row.css || 0);
+      recap[cat].avance += parseFloat(row.avance || 0);
+      recap[cat].pret_aid += parseFloat(row.pret_aid || 0);
+      recap[cat].prets_soc += parseFloat(row.prets_soc || 0);
+      recap[cat].prets_cnss += parseFloat(row.prets_cnss || 0);
+      recap[cat].net += parseFloat(row.net || 0);
+    });
+
+    db.query(sqlKaramaCount, (err, karamaCountResult) => {
+      if (err) {
+        console.error('❌ Erreur lors de la récupération du compte KARAMA:', err);
+        return res.status(500).json({ success: false, message: 'Erreur lors de la récupération du compte KARAMA' });
+      }
+
+      const karamaCount = karamaCountResult[0].count || 0;
+
+      if (karamaCount > 0 && recap.KARAMA.brut >= 600 * karamaCount) {
+        const excess = parseFloat((recap.KARAMA.brut - 600 * karamaCount).toFixed(3));
+        recap.KARAMA.brut = parseFloat((600 * karamaCount).toFixed(3));
+        recap.AUTRE.irpp = parseFloat((parseFloat(recap.AUTRE.irpp || 0) + parseFloat(recap.KARAMA.irpp || 0)).toFixed(3));
+        recap.AUTRE.css = parseFloat((parseFloat(recap.AUTRE.css || 0) + parseFloat(recap.KARAMA.css || 0)).toFixed(3));
+        recap.AUTRE.avance = parseFloat((parseFloat(recap.AUTRE.avance || 0) + parseFloat(recap.KARAMA.avance || 0)).toFixed(3));
+        recap.AUTRE.salaire_net = parseFloat((recap.AUTRE.net_impos - recap.AUTRE.irpp - recap.AUTRE.css).toFixed(3));
+
+        recap.KARAMA.irpp = 0;
+        recap.KARAMA.css = 0;
+        recap.KARAMA.avance = 0;
+
+        recap.AUTRE.brut = parseFloat((parseFloat(recap.AUTRE.brut) + excess).toFixed(3));
+        recap.KARAMA.net_impos = parseFloat((200 * karamaCount).toFixed(3));
+
+        recap.KARAMA.cnss_sal = parseFloat((recap.KARAMA.brut * 0.005).toFixed(3));
+        recap.KARAMA.salaire_net = parseFloat((recap.KARAMA.brut - recap.KARAMA.cnss_sal - recap.KARAMA.irpp - recap.KARAMA.css).toFixed(3));
+        recap.KARAMA.net_a_payer = parseFloat((recap.KARAMA.salaire_net - recap.KARAMA.avance - recap.KARAMA.pret_aid - recap.KARAMA.prets_soc - recap.KARAMA.prets_cnss + (recap.KARAMA.avance_pfa || 0)).toFixed(3));
+
+        recap.AUTRE.cnss_sal = parseFloat((recap.AUTRE.brut * 0.0968).toFixed(3));
+        recap.AUTRE.net_impos = parseFloat((recap.AUTRE.brut - recap.AUTRE.cnss_sal).toFixed(3));
+        recap.AUTRE.net_a_payer = parseFloat((recap.AUTRE.salaire_net - recap.AUTRE.avance - recap.AUTRE.pret_aid - recap.AUTRE.prets_soc - recap.AUTRE.prets_cnss + (recap.AUTRE.avance_pfa || 0)).toFixed(3));
+      }
+
+      ['SIVP', 'PDG'].forEach(cat => {
+        if (recap[cat].brut > 0) {
+          recap[cat].cnss_sal = 0;
+          recap[cat].net_impos = parseFloat((recap[cat].brut).toFixed(3));
+          recap[cat].salaire_net = parseFloat((recap[cat].brut - recap[cat].irpp - recap[cat].css).toFixed(3));
+          recap[cat].net_a_payer = parseFloat((recap[cat].salaire_net - recap[cat].avance - recap[cat].pret_aid - recap[cat].prets_soc - recap[cat].prets_cnss - recap[cat].avance_pfa).toFixed(3));
+        }
+      });
+
+      ['AUTRE'].forEach(cat => {
+        if (recap[cat].brut > 0) {
+          recap[cat].cnss_sal = parseFloat((recap[cat].brut * 0.0699).toFixed(3));
+          recap[cat].net_impos = parseFloat((recap[cat].brut - recap[cat].cnss_sal).toFixed(3));
+          recap[cat].salaire_net = parseFloat((recap[cat].net_impos - recap[cat].irpp - recap[cat].css).toFixed(3));
+          recap[cat].net_a_payer = parseFloat((recap[cat].salaire_net - recap[cat].avance - recap[cat].pret_aid - recap[cat].prets_soc - recap[cat].prets_cnss - recap[cat].avance_pfa).toFixed(3));
+        }
+      });
+
+      // Calculs spécifiques pour chaque catégorie
+      expectedCategories.forEach(cat => {
+        if (cat === 'SIVP') {
+          recap[cat].cnss_pat = 0;
+          recap[cat].at = 0;
+          recap[cat].total_declaration = 0;
+          recap[cat].tfp = 0;
+          recap[cat].foprolos = 0;
+          recap[cat].remb_karama = 0;
+          recap[cat].med_travail = 0;
+          recap[cat].masse_salariale = parseFloat(recap[cat].brut.toFixed(3));
+        } else if (cat === 'PDG') {
+          recap[cat].cnss_pat = 0;
+          recap[cat].at = 0;
+          recap[cat].total_declaration = 0;
+          recap[cat].tfp = parseFloat((recap[cat].brut * 0.02).toFixed(3));
+          recap[cat].foprolos = 0;
+          recap[cat].remb_karama = 0;
+          recap[cat].med_travail = 0;
+          recap[cat].masse_salariale = parseFloat((recap[cat].brut + recap[cat].cnss_pat + recap[cat].at + recap[cat].tfp + recap[cat].foprolos + recap[cat].med_travail).toFixed(3));
+        } else if (cat === 'KARAMA') {
+          recap[cat].cnss_pat = parseFloat((recap[cat].brut * 0.01).toFixed(3));
+          recap[cat].at = parseFloat((recap[cat].brut * 0.013).toFixed(3));
+          recap[cat].remb_karama = 0;
+          recap[cat].med_travail = 0;
+          recap[cat].total_declaration = parseFloat((parseFloat(recap[cat].cnss_sal || 0) + parseFloat(recap[cat].cnss_pat || 0) + parseFloat(recap[cat].at || 0)).toFixed(3));
+          recap[cat].masse_salariale = parseFloat((recap[cat].brut + recap[cat].cnss_pat + recap[cat].at + recap[cat].tfp + recap[cat].foprolos + recap[cat].med_travail).toFixed(3));
+        } else {
+          // Calculs normaux pour les autres catégories
+          recap[cat].cnss_pat = parseFloat((recap[cat].brut * 0.1248).toFixed(3));
+          recap[cat].at = parseFloat((recap[cat].brut * 0.006).toFixed(3));
+          recap[cat].total_declaration = parseFloat((recap[cat].cnss_sal + recap[cat].cnss_pat + recap[cat].at).toFixed(3));
+          recap[cat].tfp = parseFloat((recap[cat].brut * 0.02).toFixed(3));
+          recap[cat].foprolos = 0;
+          recap[cat].remb_karama = 0;
+          recap[cat].med_travail = 0;
+          recap[cat].masse_salariale = parseFloat((recap[cat].brut + recap[cat].cnss_pat + recap[cat].at + recap[cat].tfp + recap[cat].foprolos + recap[cat].med_travail).toFixed(3));
+        }
+      });
+
+      const total = { ...defaultValues };
+      expectedCategories.forEach(cat => {
+        Object.keys(total).forEach(key => {
+          total[key] += recap[cat][key] || 0;
+        });
+      });
+
+      db.query(sqlSIVP, (err, sivpResults) => {
+        if (err) return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des listes' });
+        db.query(sqlKARAMA, (err, karamaResults) => {
+          if (err) return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des listes' });
+          db.query(sqlGerant, (err, gerantResults) => {
+            if (err) return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des listes' });
+            db.query(sqlAutre, (err, autreResults) => {
+              if (err) return res.status(500).json({ success: false, message: 'Erreur lors de la récupération des listes' });
+              res.json({
+                recap,
+                total,
+                lists: {
+                  sivp: sivpResults,
+                  pdg: gerantResults,
+                  karama: karamaResults,
+                  autre: autreResults
+                }
+              });
+            });
+          });
+        });
+      });
+    });
+  });
+};
 exports.getRecapVictory = (req, res) => {
   const table = 'Victory';
 
