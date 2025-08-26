@@ -245,7 +245,7 @@ const DeclarationCNSS = () => {
   };
 
   const generatePDF = () => {
-    const doc = new jsPDF();
+    const doc = new jsPDF({ orientation: 'landscape' });
     const displayMonths = selectedMois;
     for (let p = 1; p <= totalPages; p++) {
       if (p > 1) doc.addPage();
@@ -260,25 +260,25 @@ const DeclarationCNSS = () => {
         .toFixed(2);
 
       doc.setFontSize(14);
-      doc.text('CAISSE NATIONALE DE SÉCURITÉ SOCIALE', 105, 20, { align: 'center' });
+      doc.text('CAISSE NATIONALE DE SÉCURITÉ SOCIALE', 148, 20, { align: 'center' });
       doc.setFontSize(12);
-      doc.text(`RÉGIME ${selectedRegime.toUpperCase()}`, 105, 28, { align: 'center' });
+      doc.text(`RÉGIME ${selectedRegime.toUpperCase()}`, 148, 28, { align: 'center' });
       doc.setFontSize(10);
-      doc.text('DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES', 105, 36, { align: 'center' });
+      doc.text('DÉCLARATION TRIMESTRIELLE DES SALAIRES ET DES SALAIRES', 148, 36, { align: 'center' });
       let yPos = 44;
       doc.text(
         `Année: ${selectedAnnee} – Trimestre N°: ${selectedTrimestre || 'Non spécifié'} – Page ${p}/${totalPages}`,
-        105,
+        148,
         yPos,
         { align: 'center' }
       );
       yPos += 8;
       if (selectedSocieteData.nom !== 'Tous') {
-        doc.text(`Société: ${selectedSocieteData.nom}`, 105, yPos, { align: 'center' });
+        doc.text(`Société: ${selectedSocieteData.nom}`, 148, yPos, { align: 'center' });
         yPos += 8;
-        doc.text(`N° CNSS Employeur: ${selectedSocieteData.numCnss || 'N/A'} – Matricule Fiscal: ${selectedSocieteData.matriculeFiscal || 'N/A'}`, 105, yPos, { align: 'center' });
+        doc.text(`N° CNSS Employeur: ${selectedSocieteData.numCnss || 'N/A'} – Matricule Fiscal: ${selectedSocieteData.matriculeFiscal || 'N/A'}`, 148, yPos, { align: 'center' });
         yPos += 8;
-        doc.text(selectedSocieteData.adresse || 'N/A', 105, yPos, { align: 'center' });
+        doc.text(selectedSocieteData.adresse || 'N/A', 148, yPos, { align: 'center' });
       }
 
       autoTable(doc, {
