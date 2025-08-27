@@ -13,7 +13,7 @@ const importLimiter = rateLimit({
 
 router.get('/', employerController.getAll);
 router.post('/import-excel', upload.single('file'), employerController.importExcel);
-router.delete('/delete-all', employerController.deleteAll);
+router.delete('/delete-allEmployees', employerController.deleteAllEmployees);
 router.post('/add-soc', employerController.addSociete);
 router.get('/get-soc', employerController.getAllSocietes);
 router.delete('/delete-soc/:id',employerController.deleteSociete);

@@ -1571,3 +1571,13 @@ exports.importJournal = async (req, res) => {
     });
   }
 };
+exports.deleteAllEmployees = (req, res) => {
+  const sql = "DELETE FROM Employes";
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error("❌ Erreur suppression employés:", err);
+      return res.status(500).json({ error: "Erreur lors de la suppression des employés" });
+    }
+    res.json({ message: "✅ Tous les employés ont été supprimés." });
+  });
+};
