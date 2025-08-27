@@ -1,11 +1,14 @@
+// Orient.js
 
 import React, { useEffect, useState } from 'react';
 import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
-import { Button, Container, Table, Alert } from 'react-bootstrap';
+import { Button, Container, Table, Alert, Form } from 'react-bootstrap';
 import './Ajouter.css';
 import ExcelJS from 'exceljs';
 import { saveAs } from 'file-saver';
+import jsPDF from 'jspdf';
+import { applyPlugin } from 'jspdf-autotable';
 
 const Orient = () => {
   const [recap, setRecap] = useState(null);
@@ -13,6 +16,8 @@ const Orient = () => {
   const [error, setError] = useState(null);
   const [editableTotals, setEditableTotals] = useState({ virement: 0, espece: 0, stc: 0 });
   const [editableAvancePfa, setEditableAvancePfa] = useState({});
+  const [month, setMonth] = useState('Juin');
+  const [year, setYear] = useState(2025);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -110,7 +115,7 @@ const Orient = () => {
     const worksheet = workbook.addWorksheet('Récapitulatif Paie');
 
     // Titre principal centré
-    worksheet.addRow(['Récapitulatif Paie Orient - Juin 2025']);
+    worksheet.addRow([`Récapitulatif Paie Orient - ${month} ${year}`]);
     worksheet.mergeCells(`A1:${String.fromCharCode(65 + allCategories.length)}1`);
     worksheet.getCell('A1').font = { bold: true, size: 16 };
     worksheet.getCell('A1').alignment = { horizontal: 'center', vertical: 'middle' };
@@ -294,7 +299,125 @@ const Orient = () => {
     // Génération et téléchargement du fichier
     const buffer = await workbook.xlsx.writeBuffer();
     const blob = new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    saveAs(blob, 'Recapitulatif_Paie_Orient_Juin_2025.xlsx');
+    saveAs(blob, `Recapitulatif_Paie_Orient_${month}_${year}.xlsx`);
+  };
+
+  const handleDownloadPDF = () => {
+    if (!recap) {
+      alert('Aucune donnée à exporter');
+      return;
+    }
+
+    applyPlugin(jsPDF);
+
+    const doc = new jsPDF({ orientation: 'landscape' });
+
+    doc.setFontSize(16);
+    doc.text(`Récapitulatif Paie Orient - ${month} ${year}`, 14, 15);
+
+    const categories = Object.keys(recap).filter(cat => cat !== 'TOTAL' && cat !== 'AFFECTATION');
+    const allCategories = [...categories, 'AFFECTATION'];
+
+    const fields = [
+      { key: 'brut', label: 'Brut' },
+      { key: 'cnss_sal', label: 'C.N.S.S Salarié' },
+      { key: 'net_impos', label: 'Net imposable' },
+      { key: 'irpp', label: 'I.R.P.P.' },
+      { key: 'css', label: 'Contribution CSS' },
+      { key: 'salaire_net', label: 'SALAIRE NET' },
+      { key: 'avance', label: 'Avance' },
+      { key: 'prets_cnss', label: 'Prêt CNSS' },
+      { key: 'prets_soc', label: 'Prêt personnel' },
+      { key: 'pret_aid', label: 'Prêt AID' },
+      { key: 'avance_pfa', label: 'Avance PFA' },
+      { key: 'net_a_payer', label: 'Net à payer' },
+      { key: 'cnss_pat', label: 'C.N.S.S Patronale' },
+      { key: 'at', label: 'A.T' },
+      { key: 'total_declaration', label: 'Total Déclaration' },
+      { key: 'tfp', label: 'TFP' },
+      { key: 'foprolos', label: 'FOPROLOS' },
+      { key: 'remb_karama', label: 'REMB KARAMA' },
+      { key: 'med_travail', label: 'Med. de Travail' },
+      { key: 'masse_salariale', label: 'Masse Salariale' },
+      { key: 'virement', label: 'Virement' },
+      { key: 'espece', label: 'Espèce' },
+      { key: 'stc', label: 'STC' },
+    ];
+
+    const tableData = fields.map(field => {
+      const row = [field.label];
+      allCategories.forEach(cat => {
+        let value;
+        if (field.key === 'avance_pfa') {
+          value = (parseFloat(editableAvancePfa[cat]) || 0).toFixed(3);
+        } else if (field.key === 'net_a_payer') {
+          const baseValue = parseFloat(recap[cat]?.[field.key]) || 0;
+          const avancePfaValue = parseFloat(editableAvancePfa[cat]) || 0;
+          value = (baseValue - avancePfaValue).toFixed(3);
+        } else {
+          value = (parseFloat(recap[cat]?.[field.key]) || 0).toFixed(3);
+        }
+        row.push(value);
+      });
+      // TOTAL
+      let totalValue;
+      if (['virement', 'espece', 'stc'].includes(field.key)) {
+        totalValue = (parseFloat(editableTotals[field.key]) || 0).toFixed(3);
+      } else if (field.key === 'avance_pfa') {
+        totalValue = (editableAvancePfa.TOTAL || 0).toFixed(3);
+      } else if (field.key === 'net_a_payer') {
+        totalValue = calculateTotalNetAPayer().toFixed(3);
+      } else {
+        totalValue = getValue('TOTAL', field.key).toFixed(3);
+      }
+      row.push(totalValue);
+      return row;
+    });
+
+    doc.autoTable({
+      head: [['Description', ...allCategories, 'TOTAL']],
+      body: tableData,
+      startY: 20,
+      styles: { fontSize: 8, cellPadding: 2 },
+      columnStyles: { 0: { cellWidth: 30 } },
+      alternateRowStyles: { fillColor: [239, 239, 239] },
+    });
+
+    let yPos = doc.lastAutoTable.finalY + 10;
+
+    const personnelSections = [
+      { title: 'Liste Personnel SIVP', data: personnel.SIVP },
+      { title: 'Liste Personnel KARAMA', data: personnel.KARAMA },
+    ];
+
+    personnelSections.forEach(section => {
+      doc.setFontSize(12);
+      doc.text(section.title, 14, yPos);
+      yPos += 10;
+
+      let sectionData = section.data.map(person => [person.code, person.name]);
+      if (sectionData.length === 0) {
+        sectionData = [['Aucun personnel']];
+      }
+
+      doc.autoTable({
+        head: [['Code', 'Nom']],
+        body: sectionData,
+        startY: yPos,
+        styles: { fontSize: 8, cellPadding: 2 },
+        columnStyles: { 0: { cellWidth: 30 }, 1: { cellWidth: 'auto' } },
+        alternateRowStyles: { fillColor: [239, 239, 239] },
+      });
+
+      yPos = doc.lastAutoTable.finalY + 10;
+
+      if (yPos > 180) { // Add new page if needed
+        doc.addPage();
+        yPos = 20;
+      }
+    });
+
+    doc.save(`Recapitulatif_Paie_Orient_${month}_${year}.pdf`);
   };
 
   const handleTotalChange = (key, value) => {
@@ -318,6 +441,24 @@ const Orient = () => {
       
       return updated;
     });
+  };
+
+  const calculateTotalNetAPayer = () => {
+    const totalSalaireNet = getValue('TOTAL', 'salaire_net');
+    const totalAvance = getValue('TOTAL', 'avance');
+    const totalAvancePFA = editableAvancePfa.TOTAL || 0;
+    const totalPretCNSS = getValue('TOTAL', 'prets_cnss');
+    const totalPretAID = getValue('TOTAL', 'pret_aid');
+    const totalPretPersonnel = getValue('TOTAL', 'prets_soc');
+
+    return (
+      totalSalaireNet -
+      totalAvance -
+      totalAvancePFA -
+      totalPretCNSS -
+      totalPretAID -
+      totalPretPersonnel
+    );
   };
 
   if (error) {
@@ -396,12 +537,32 @@ const Orient = () => {
     return value || '';
   };
 
+  const months = [
+    'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
+    'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'
+  ];
+
   return (
     <Container className="ajouter-card">
-      <h2 className="text-center mb-4">Récapitulatif Paie Orient - Juin 2025</h2>
+      <h2 className="text-center mb-4">Récapitulatif Paie Orient - {month} {year}</h2>
+      <Form className="mb-4 d-flex justify-content-center">
+        <Form.Group className="me-3">
+          <Form.Label>Mois</Form.Label>
+          <Form.Select value={month} onChange={(e) => setMonth(e.target.value)}>
+            {months.map(m => <option key={m} value={m}>{m}</option>)}
+          </Form.Select>
+        </Form.Group>
+        <Form.Group>
+          <Form.Label>Année</Form.Label>
+          <Form.Control type="number" value={year} onChange={(e) => setYear(e.target.value)} min="2000" max="2100" />
+        </Form.Group>
+      </Form>
       <div className="text-center mb-3">
         <Button variant="success" onClick={handleDownloadExcel}>
           Télécharger Excel
+        </Button>
+        <Button variant="danger" className="ms-2" onClick={handleDownloadPDF}>
+          Télécharger PDF
         </Button>
         <Button variant="primary" className="ms-2" onClick={() => navigate('/some-path')}>
           Retour

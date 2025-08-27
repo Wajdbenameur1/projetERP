@@ -41,7 +41,7 @@ const ImportExcel = () => {
     }
 
     try {
-      const response = await axios.delete('http://localhost:5000/api/employers/delete-all');
+      const response = await axios.delete('http://localhost:5000/api/employers/delete-allEmployees');
       alert(response.data.message || 'Tous les employés ont été supprimés.');
       fetchEmployers();
     } catch (error) {

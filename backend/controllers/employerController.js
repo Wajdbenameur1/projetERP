@@ -448,7 +448,7 @@ exports.getRecapVictory = (req, res) => {
           recap[cat].tfp = parseFloat((recap[cat].brut * 0.02).toFixed(3));
           recap[cat].foprolos = parseFloat((recap[cat].brut * 0.01).toFixed(3));
           recap[cat].remb_karama = 0;
-          recap[cat].med_travail = parseFloat((recap[cat].brut * 0.005).toFixed(3));
+          recap[cat].med_travail = 0;
           recap[cat].masse_salariale = parseFloat((recap[cat].brut + recap[cat].cnss_pat + recap[cat].at + recap[cat].tfp + recap[cat].foprolos + recap[cat].med_travail).toFixed(3));
         }
       });
@@ -1570,4 +1570,14 @@ exports.importJournal = async (req, res) => {
       error: err.message 
     });
   }
+};
+exports.deleteAllEmployees = (req, res) => {
+  const sql = "DELETE FROM Employes";
+  db.query(sql, (err, result) => {
+    if (err) {
+      console.error("❌ Erreur suppression employés:", err);
+      return res.status(500).json({ error: "Erreur lors de la suppression des employés" });
+    }
+    res.json({ message: "✅ Tous les employés ont été supprimés." });
+  });
 };
