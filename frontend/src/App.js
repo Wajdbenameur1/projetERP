@@ -13,6 +13,7 @@ import Journal from './pages/Journal';
 import Ajouter from './pages/AjouterSocieté';
 import ModifierSociete from './pages/ModifierSociete';
 import BookFlip from './components/BookFlip';
+import UserManagement from './components/UserManagement';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import Victory from './pages/Victory';
 import Aviculture from './pages/Aviculture';
@@ -24,13 +25,22 @@ function App() {
         <Routes>
           <Route path="/auth" element={<BookFlip />} />
           <Route path="/login" element={<Navigate to="/auth" />} />
-          <Route path="/register" element={<Navigate to="/auth" />} />
           <Route
             path="/"
             element={
               <ProtectedRoute>
                 <MainLayout>
                   <Dashboard />
+                </MainLayout>
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/admin/users"
+            element={
+              <ProtectedRoute>
+                <MainLayout>
+                  <UserManagement />
                 </MainLayout>
               </ProtectedRoute>
             }
@@ -85,7 +95,7 @@ function App() {
               </ProtectedRoute>
             }
           />
-        <Route
+          <Route
             path="/journal"
             element={
               <ProtectedRoute>
@@ -135,12 +145,7 @@ function App() {
               </ProtectedRoute>
             }
           />
-
-
-          
         </Routes>
-        
-        
       </AuthProvider>
     </Router>
   );

@@ -41,8 +41,10 @@ export const AuthProvider = ({ children }) => {
     navigate('/login');
   };
 
+  const isAdmin = () => user?.role === 'admin';
+
   return (
-    <AuthContext.Provider value={{ user, login, logout }}>
+    <AuthContext.Provider value={{ user, login, logout, isAdmin }}>
       {children}
     </AuthContext.Provider>
   );

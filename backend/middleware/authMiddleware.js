@@ -1,20 +1,21 @@
+// backend/middlewares/authMiddleware.js
 const jwt = require('jsonwebtoken');
 
-const JWT_SECRET = process.env.JWT_SECRET || 'your_jwt_secret_key';
-
 const authMiddleware = (req, res, next) => {
-  const token = req.headers.authorization?.split(' ')[1];
+  // Get token from header
+  const token = req.header('Authorization')?.replace('Bearer ', '');
 
   if (!token) {
-    return res.status(401).json({ success: false, message: 'Accès non autorisé, token manquant' });
+    return res.status(401).json({ success: false, message: 'Aucun jeton fourni, accès refusé' });
   }
 
   try {
-    const decoded = jwt.verify(token, JWT_SECRET);
-    req.user = decoded;
+    // Verify token
+    const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your_jwt_secret');
+    req.user = decoded; // Attach user data to request
     next();
   } catch (err) {
-    return res.status(401).json({ success: false, message: 'Token invalide ou expiré' });
+    res.status(401).json({ success: false, message: 'Jeton invalide' });
   }
 };
 

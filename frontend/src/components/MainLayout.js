@@ -1,14 +1,16 @@
-import React, { useState } from 'react';
+import React, { useState, useContext } from 'react';
 import { useLocation } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
 import Topstrip from './Topstrip';
+import { AuthContext } from './AuthContext'; // Importer AuthContext
 import { routeTitles } from '../routesTitles';
 import '../assets/css/styles.min.css';
 
 const MainLayout = ({ children }) => {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const location = useLocation();
+  const { isAdmin } = useContext(AuthContext); // Récupérer isAdmin depuis AuthContext
 
   const toggleSidebar = () => {
     setIsSidebarOpen(!isSidebarOpen);
@@ -30,7 +32,7 @@ const MainLayout = ({ children }) => {
     >
       <Topstrip />
       <div style={{ display: 'flex', flex: 1, overflow: 'hidden' }}>
-        <Sidebar isOpen={isSidebarOpen} toggleSidebar={toggleSidebar} />
+        <Sidebar isOpen={isSidebarOpen} toggleSidebar={toggleSidebar} isAdmin={isAdmin} /> {/* Passer isAdmin */}
         <div
           className="body-wrapper"
           style={{ flex: 1, display: 'flex', flexDirection: 'column', overflowY: 'auto' }}

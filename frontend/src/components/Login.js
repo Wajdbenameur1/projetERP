@@ -4,14 +4,17 @@ import axios from 'axios';
 import { useNavigate } from 'react-router-dom';
 import ReCAPTCHA from 'react-google-recaptcha';
 import { AuthContext } from './AuthContext';
+import './Login.css';
 
-const Login = ({ onToggle }) => {
+const Login = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const [captchaVerified, setCaptchaVerified] = useState(false);
   const captchaRef = useRef(null);
+  const wrapperRef = useRef(null); // Ref for login-wrapper
+  const cardRef = useRef(null); // Ref for login-card
   const { user, login } = useContext(AuthContext);
   const navigate = useNavigate();
 
@@ -20,6 +23,19 @@ const Login = ({ onToggle }) => {
       navigate('/info-societe');
     }
   }, [user, navigate]);
+
+  useEffect(() => {
+    const adjustWrapperHeight = () => {
+      if (wrapperRef.current && cardRef.current) {
+        const cardHeight = cardRef.current.offsetHeight;
+        wrapperRef.current.style.height = `${cardHeight * 1.1}px`; // Wrapper 10% taller
+      }
+    };
+
+    adjustWrapperHeight();
+    window.addEventListener('resize', adjustWrapperHeight);
+    return () => window.removeEventListener('resize', adjustWrapperHeight);
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -49,48 +65,94 @@ const Login = ({ onToggle }) => {
   };
 
   return (
-    <Card className="login-card">
-      <h2 className="text-center mb-4">Connexion</h2>
-      {error && <Alert variant="danger">{error}</Alert>}
-      <Form onSubmit={handleSubmit}>
-        <Form.Group className="mb-3" controlId="email">
-          <Form.Label>Email</Form.Label>
-          <Form.Control
-            type="email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            required
-            placeholder="Entrez votre email"
-          />
-        </Form.Group>
-        <Form.Group className="mb-3" controlId="password">
-          <Form.Label>Mot de passe</Form.Label>
-          <Form.Control
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            required
-            placeholder="Entrez votre mot de passe"
-          />
-        </Form.Group>
-        <ReCAPTCHA
-          ref={captchaRef}
-          sitekey="6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"
-          onChange={onCaptchaChange}
-          className="mb-3"
-        />
-        <Button variant="primary" type="submit" className="w-100" disabled={loading || !captchaVerified}>
-          {loading ? 'Connexion en cours...' : 'Se connecter'}
-        </Button>
-      </Form>
-      <button 
-        className="btn-toggle" 
-        onClick={onToggle}
-        type="button"
-      >
-        Pas de compte ? S'inscrire
-      </button>
-    </Card>
+    <div className="login-wrapper" ref={wrapperRef} role="main">
+      <Card className="login-card" ref={cardRef}>
+        <Card.Body>
+          <div className="text-center mb-4">
+           
+            <div className="login-icon-wrapper">
+              <i className="login-icon bi bi-person-circle" aria-hidden="true"></i>
+            </div>
+            <Card.Title as="h1" className="login-title">Connexion</Card.Title>
+            <p className="login-subtitle">Accédez à votre espace professionnel</p>
+          </div>
+          
+          {error && (
+            <Alert variant="danger" className="login-alert" role="alert">
+              {error}
+            </Alert>
+          )}
+          
+          <Form onSubmit={handleSubmit} aria-label="Login Form">
+            <Form.Group className="mb-4" controlId="email">
+              <Form.Label className="form-label">Email</Form.Label>
+              <div className="input-group">
+                <span className="input-group-text">
+                  <i className="bi bi-envelope" aria-hidden="true"></i>
+                </span>
+                <Form.Control
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  required
+                  placeholder="Entrez votre email"
+                  className="login-input"
+                  aria-describedby="emailHelp"
+                />
+              </div>
+            </Form.Group>
+            
+            <Form.Group className="mb-4" controlId="password">
+              <Form.Label className="form-label">Mot de passe</Form.Label>
+              <div className="input-group">
+                <span className="input-group-text">
+                  <i className="bi bi-lock" aria-hidden="true"></i>
+                </span>
+                <Form.Control
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  required
+                  placeholder="Entrez votre mot de passe"
+                  className="login-input"
+                  aria-describedby="passwordHelp"
+                />
+              </div>
+            </Form.Group>
+            
+            <div className="recaptcha-wrapper mb-4">
+              <ReCAPTCHA
+                ref={captchaRef}
+                sitekey="6LeIxAcTAAAAAJcZVRqyHh71UMIEGNQ_MXjiZKhI"
+                onChange={onCaptchaChange}
+                aria-label="reCAPTCHA Verification"
+              />
+            </div>
+            
+            <Button
+              variant="primary"
+              type="submit"
+              className="login-button w-100"
+              disabled={loading || !captchaVerified}
+              aria-label={loading ? 'Connexion en cours' : 'Se connecter'}
+            >
+              {loading ? (
+                <>
+                  <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                  Connexion en cours...
+                </>
+              ) : (
+                <>
+                  <i className="bi bi-box-arrow-in-right me-2" aria-hidden="true"></i>
+                  Se connecter
+                </>
+              )}
+            </Button>
+          </Form>
+          
+        </Card.Body>
+      </Card>
+    </div>
   );
 };
 
