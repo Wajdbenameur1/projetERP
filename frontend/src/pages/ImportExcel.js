@@ -20,7 +20,7 @@ const ImportExcel = () => {
 
     try {
       const response = await axios.post(
-        'http://localhost:5000/api/employers/import-excel',
+        '/api/employers/import-excel',
         formData,
         {
           headers: { 'Content-Type': 'multipart/form-data' },
@@ -41,7 +41,7 @@ const ImportExcel = () => {
     }
 
     try {
-      const response = await axios.delete('http://localhost:5000/api/employers/delete-allEmployees');
+      const response = await axios.delete('/api/employers/delete-allEmployees');
       alert(response.data.message || 'Tous les employés ont été supprimés.');
       fetchEmployers();
     } catch (error) {
@@ -52,7 +52,7 @@ const ImportExcel = () => {
 
   const fetchEmployers = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/employers');
+      const response = await axios.get('/api/employers');
       setRows(response.data);
     } catch (error) {
       console.error('Erreur lors de la récupération des employés :', error);

@@ -164,7 +164,7 @@ const AjouterSociete = () => {
 
     setChargement(true);
     try {
-      const reponse = await axios.post('http://localhost:5000/api/employers/add-soc', donneesFormulaire);
+      const reponse = await axios.post('/api/employers/add-soc', donneesFormulaire);
       setEtatSoumission({ type: 'success', message: 'Société ajoutée avec succès !' });
       setDonneesFormulaire({
         nom: '',

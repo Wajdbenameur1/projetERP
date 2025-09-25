@@ -25,7 +25,7 @@ const Cofem = () => {
   useEffect(() => {
     const fetchRecap = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/employers/cofem');
+        const response = await axios.get('/api/employers/cofem');
         setRecap(response.data.recap);
         setTotal(response.data.total);
         setLists(response.data.lists);

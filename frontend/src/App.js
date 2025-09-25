@@ -20,7 +20,6 @@ import Aviculture from './pages/Aviculture';
 
 function App() {
   return (
-    <Router>
       <AuthProvider>
         <Routes>
           <Route path="/auth" element={<BookFlip />} />
@@ -147,7 +146,7 @@ function App() {
           />
         </Routes>
       </AuthProvider>
-    </Router>
+  
   );
 }
 

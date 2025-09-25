@@ -22,7 +22,7 @@ const Info = () => {
 
   const fetchSocietes = async () => {
     try {
-      const response = await axios.get('http://localhost:5000/api/employers/get-soc', {
+      const response = await axios.get('/api/employers/get-soc', {
         headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
       });
 
@@ -47,7 +47,7 @@ const Info = () => {
   const handleDelete = async (id) => {
     if (window.confirm('Êtes-vous sûr de vouloir supprimer cette société ?')) {
       try {
-        await axios.delete(`http://localhost:5000/api/employers/delete-soc/${id}`, {
+        await axios.delete(`/api/employers/delete-soc/${id}`, {
           headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
         });
         setSocietes((prev) => prev.filter((s) => s.id !== id));

@@ -23,7 +23,7 @@ const Orient = () => {
   useEffect(() => {
     const fetchRecap = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/employers/recap');
+        const response = await axios.get('/api/employers/recap');
         console.log('Recap data:', response.data.data);
         setRecap(response.data.data.recap);
         setPersonnel(response.data.data.personnel);

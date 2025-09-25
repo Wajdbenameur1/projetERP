@@ -53,7 +53,7 @@ const ModifierSociete = () => {
     const fetchSociete = async () => {
       try {
         console.log(`Fetching data for Société ID: ${id}`);
-        const response = await axios.get(`http://localhost:5000/api/employers/get-soc/${id}`);
+        const response = await axios.get(`/api/employers/get-soc/${id}`);
         console.log('API Response:', response.data);
         const { nom, matriculeFiscal, adresse, numCnss, activite, lat, lng } = response.data;
         if (!nom && !matriculeFiscal && !adresse && !numCnss && !activite) {
@@ -203,7 +203,7 @@ const ModifierSociete = () => {
     setLoading(true);
     try {
       console.log('Submitting update for Société ID:', id, 'with data:', formData);
-      const response = await axios.put(`http://localhost:5000/api/employers/update-soc/${id}`, formData);
+      const response = await axios.put(`/api/employers/update-soc/${id}`, formData);
       setSubmitStatus({ type: 'success', message: 'Société modifiée avec succès !' });
       setTimeout(() => navigate('/'), 2000);
     } catch (err) {

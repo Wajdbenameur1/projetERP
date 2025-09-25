@@ -23,7 +23,7 @@ const Aviculture = () => {
   useEffect(() => {
     const fetchRecap = async () => {
       try {
-        const response = await axios.get('http://localhost:5000/api/employers/aviculture');
+        const response = await axios.get('/api/employers/aviculture');
         setRecap(response.data.recap);
         setTotal(response.data.total);
         setLists(response.data.lists);

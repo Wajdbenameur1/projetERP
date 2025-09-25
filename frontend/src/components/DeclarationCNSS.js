@@ -62,11 +62,11 @@ const DeclarationCNSS = () => {
         }, 5000); // 5-second timeout
 
         const [employeesResponse, societesResponse] = await Promise.all([
-          axios.get('http://localhost:5000/api/employers', {
+          axios.get('/api/employers', {
             cancelToken: source.token,
             timeout: 5000
           }),
-          axios.get('http://localhost:5000/api/employers/get-soc', {
+          axios.get('/api/employers/get-soc', {
             cancelToken: source.token,
             timeout: 5000
           })

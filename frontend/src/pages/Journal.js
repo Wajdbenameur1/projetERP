@@ -245,7 +245,7 @@ const Journal = () => {
       }
 
       const token = localStorage.getItem('token'); // Retrieve JWT token
-      const endpoint = `http://localhost:5000/api/employers/import/${selectedSociety}`;
+      const endpoint = `/api/employers/import/${selectedSociety}`;
       
       console.log("Envoi des données au backend (journal) :", journalData.slice(0, 3));
       if (affectationData) {
@@ -306,7 +306,7 @@ const Journal = () => {
 
     try {
       const token = localStorage.getItem('token'); // Retrieve JWT token
-      const endpoint = `http://localhost:5000/api/employers/delete-all/${selectedSociety}`;
+      const endpoint = `/api/employers/delete-all/${selectedSociety}`;
       
       const response = await axios.delete(endpoint, {
         headers: {
